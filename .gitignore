@@ -1,0 +1,6 @@
+# Lo crea GitHub al compilar
+config.json
+build/
+dist/
+*.spec
+__pycache__/

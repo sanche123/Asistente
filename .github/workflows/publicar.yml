@@ -1,0 +1,39 @@
+# Compila Asistente.exe en un Windows de GitHub y lo publica en Releases de ESTE repositorio.
+# Se ejecuta al subir una etiqueta vX.Y.Z (por ejemplo: git tag v1.0.1 && git push origin v1.0.1).
+# No necesita claves: usa el permiso propio de GitHub Actions sobre este repositorio.
+name: Publicar version
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  compilar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Poner la version y la configuracion del actualizador
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          $toc = "Asistente/Asistente.toc"
+          (Get-Content $toc) -replace '^## Version:.*', "## Version: $v" | Set-Content $toc
+          @{ repo = "${{ github.repository }}" } | ConvertTo-Json | Set-Content -Encoding utf8 config.json
+
+      - name: Compilar
+        run: |
+          pip install pyinstaller mss
+          pyinstaller --onefile --noupx --console --name Asistente --add-data "Asistente;Asistente" --add-data "config.json;." --hidden-import asistente lanzador.py
+
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" dist/Asistente.exe --repo "${{ github.repository }}" --title "${{ github.ref_name }}" --notes "Asistente ${{ github.ref_name }}"

@@ -1,0 +1,137 @@
+PROYECTO "ASISTENTE" - WoW 3.3.5a en navegador (Last Havens, https://lasthavens.com/play)
+Los administradores dieron permiso para automatizar. Actualizado: 18-dic-2026 (caza con patrulla; asistente.py: 29 teclas y tecla mantenida).
+
+QUE ES
+Addon Lua (Asistente/) + asistente.py (solo Windows, pip install mss). Si cambia la senal o las
+teclas hay que reemplazar los dos; si no, basta la carpeta del addon.
+El addon decide y pinta un cuadro de 14x14 px arriba a la izquierda (marca rosa a su derecha).
+Python lee ese pixel y pulsa la tecla (SendInput propio; enciende Bloq Num si esta apagado).
+Senal: R = boton de foco previo (0-5), G = fila, B = columna, pasos de 40; boton = (fila-1)*5+col.
+
+DISTRIBUCION (repositorio PUBLICO en GitHub + Asistente.exe)
+Se juega con la aplicacion de escritorio de Last Havens; addons en %APPDATA%\Lasthavens\AddOns.
+lanzador.py = Asistente.exe (PyInstaller --onefile --noupx): se autoactualiza desde Releases del
+mismo repo (releases/latest sin token; config.json con el repo lo crea GitHub Actions), instala o
+actualiza el addon que lleva dentro si falta o es mas viejo (## Version del .toc) y arranca
+asistente.main(). .github/workflows/publicar.yml compila en windows-latest al subir una etiqueta
+vX.Y.Z y publica con el GITHUB_TOKEN propio. Pasos en LEEME.md; administrador:
+INSTRUCCIONES_ADMIN.txt. Probado con un servidor falso de GitHub; sin probar en Windows ni en
+GitHub de verdad. (Se descarto el repo privado porque exigia claves dentro del .exe.)
+
+ARCHIVOS
+Clases (datos, planes, talentos), Motor (fabrica de rotaciones, sanadores, helpers),
+Raciales, Cazador, Marciales (guerrero, paladin, picaro, DK), Sacerdote, Lanzadores (chaman,
+mago, brujo, druida, sombra), Nucleo (teclas, senal, eventos), Talentos (automaticos),
+Interfaz (/asis), Minimapa (boton), LeveoRamas (planes de leveo de las demas ramas),
+Caza (caza de mision en Leveo).
+
+TECLAS (29, solo teclado numerico; mismo orden en Nucleo.lua y asistente.py)
+num0-9, num* - + . /, Shift+num* - + /, Ctrl+num* / ., Ctrl+Shift+num* /, Alt+num* - + . /.
+Senal: G (fila) llega hasta 6; R = 6 significa "mantener la tecla pulsada mientras se pida"
+(girar en la patrulla; Python la suelta al cambiar la senal o al salir).
+Prohibido en navegador: Ctrl+numero (cambia de pestana), Ctrl+mas/menos/0 (zoom), teclas F.
+Solo hay botones para la lista en uso (+1 asistir en DPS, +1 racial); maximo actual 22+1+1 = 24 (Leveo Bestias);
+con caza 22+6+1 = 29 (cazador Leveo, justo).
+Sanadores: 5 botones "/focus" + 1 por cura sobre el foco + rellenos (pisa tu foco).
+
+INTERFAZ (/asis o clic izquierdo en el boton del minimapa)
+Solo la clase del personaje. Modo: Leveo / PVE / PVP. En PVE/PVP se elige especialidad
+(o automatica por talentos). En Leveo se elige la rama (las 3 de la clase; druida 4: Feral
+gato y oso): define rotacion, rol y plan de talentos. Opciones: iniciar combate (solo PVE/PVP), cooldowns, raciales, talentos automaticos, reserva de mana,
+multidisparo (solo cazador), aspecto del guepardo (solo cazador en Leveo), tecla activar/pausar (F8). Panel derecho: rotacion en uso.
+Minimapa: clic der. activa/pausa, arrastrar mueve, gris = pausa, /asis boton lo oculta.
+/asis ver = dice que pide. /asis ids = IDs invalidos.
+
+LOGICA
+- Pelea en PVE/PVP (como siempre): combate, click derecho (recuerda el objetivo 15 s) o "iniciar combate".
+- Pelea en LEVEO: SOLO contra un enemigo aprobado: el que atacas con click derecho (autoataque o disparo
+  automatico) o el que te da la asistencia al foco. Vale en combate o 15 s desde que lo elegiste.
+  Seleccionar un enemigo a mano o que te ataque no inicia la rotacion. ("Iniciar combate" no se muestra en Leveo.)
+- Asistir al foco (solo LEVEO y ramas DPS; no tanques, no sanadores, no druida en oso): si tu foco es un
+  aliado que ataca a un enemigo en combate y ese enemigo esta a tu alcance (hechizos por clase en
+  Clases.lua, RANGO), 1 s despues boton "/target focustarget" y empieza la rotacion. Cuando el foco
+  cambia de enemigo se repite; si eliges otro a mano, se respeta hasta que el foco cambie.
+- Clases a distancia: /stopattack si estas lejos. "Estas demasiado lejos" no bloquea hechizos.
+- Cuerpo a cuerpo: alcance real con varios golpes por clase (calculado 1 vez por vuelta).
+- No actua: comiendo/bebiendo, sigilo fuera de combate, lobo fantasmal, forma de viaje,
+  taxi, montado, casteando, escribiendo. Anti-spam: misma orden 1.5 s, otra 0.4 s.
+- Bajo la reserva de mana, sacerdote/mago/brujo con varita usan la varita.
+- Hibridos se curan solos (bajo 35%).
+  Chaman (todos los modos, es un arreglo): con el enemigo a ~10 m o sin mana para la Descarga no para el autoataque; Elemental y
+  Restauracion (leveo) golpean con el arma si no pueden lanzar nada.
+  Cazador LEVEO: Guepardo fuera de combate (opcional, SI por defecto); Halcon al empezar la pelea;
+  Mono solo si el enemigo esta a melee y te golpeo en los ultimos 4 s; Marca antes del disparo
+  automatico, solo a elite con 95%+ de vida o jefe (worldboss o nivel ??), nunca a melee.
+  Cazador PVE/PVP: como antes (Mono a melee, Marca a distancia con mas de 50% de vida).
+  Chaman: arma (Muerdepiedras/Lengua de fuego/Viento
+  furioso; Vida terrestre sanador) y Totem abrasador. Picaro: venenos de las bolsas.
+  Druida: Oso temible desde el 40. Guerrero: Carga. Brujo: Piel de demonio antes del 20.
+- Leveo: sacerdote abre con Explosion mental (o Punicion); mago remata con Explosion de fuego
+  (<25%); picaro/gato rematan con 2+ puntos bajo 30% (sin Desgarrar); guerrero Ejecutar primero.
+
+RACIALES (solo Horda; antes de la rotacion; opcion SI por defecto)
+Orco Furia sangrienta / Trol Rabiar: pelea dura (jugador, elite, +2 niveles o vas perdiendo).
+Tauren Pisoton: cuerpo a cuerpo, para cortar un hechizo o con tu vida bajo 35%.
+No-muerto Voluntad de los Renegados: si pierdes el control (miedo, hechizo, sueno).
+Elfo de sangre Torrente arcano: cortar un hechizo cortable a 8 m o recurso bajo 40%.
+
+CAZA DE MISION (solo Leveo; /asis caza o boton "Caza de mision..." en /asis)
+Tu llegas a la zona. Hasta 3 filas: enemigo (nombre o parte, sin importar mayusculas;
+"Poner mi objetivo" lo copia), cantidad y objeto opcional (con objeto cuenta los de las bolsas,
+sin el las muertes). Activa "clic para moverse" (autoInteract) y despojar automatico; los
+restaura al parar.
+6 teclas extra (sin asistir al foco): buscar (/cleartarget /target nombre, rota filas),
+siguiente (/targetenemy), interactuar (INTERACTTARGET: corre al objetivo, ataca, despoja),
+parar (MOVEBACKWARD: corta carrera y correr automatico), correr (TOGGLEAUTORUN) y girar
+(TURNLEFT, mantenida).
+Orden: despojar cadaver propio (3 intentos, 30 s; solo sin peligro: ni tu ni la mascota en
+combate ni golpeados hace <3 s) > objetivo valido (de la lista, vivo, no de
+otro jugador; o cualquiera que te pegue a ti o a la mascota): deja de patrullar, se aprueba y se
+acerca si no esta a tiro; si sale "debe estar delante de ti" (ERR_BADATTACKFACING o
+SPELL_FAILED_UNIT_NOT_INFRONT) gira hacia el con interactuar (+ parar los de distancia; sin
+clic para moverse: media vuelta con girar) > peligro: corta la carrera, boton tab
+(/targetenemy y luego /target [target=pettarget,harm,nodead]), cada 4 tabs sin exito 1/4 de vuelta > descansar si vida <55% o mana <35% > tras 6
+busquedas sin suerte, patrulla mientras sigue buscando.
+Si "interactuar" no mueve al personaje en 3 intentos, avisa y deja de usarlo (la rotacion sigue).
+PATRULLA (opcion SI por defecto, radio 10-60 m, 25 por defecto): 6 puntos en circulo alrededor
+de donde empezaste, sentido antihorario. Posicion con GetPlayerMapPosition (x * 1.5 por el
+aspecto del mapa) y GetPlayerFacing; escala metros/mapa medida en tramos rectos con GetUnitSpeed.
+Solo gira a la izquierda: desvios a la derecha <0.7 rad se ignoran, giros >1.2 rad se hacen
+parado. Atasco (corre sin avanzar): salta al siguiente punto y gira. Sin posicion (cuevas,
+interiores): a ciegas, corre y gira 0.4 s cada 3 s.
+Muertes: COMBAT_LOG (dano tuyo o de la mascota + UNIT_DIED). Al terminar: para de correr, aviso
+en pantalla, sonido y chat ("vuelve al NPC"), y la caza se para. No va a la zona ni vuelve al NPC.
+/asis ver durante la caza: cada cambio de estado de la caza sale en el chat.
+Ventana de caza: fija mientras la caza esta activa (vuelve a salir si se cierra); linea "Pide:"
+con la orden y la tecla que el addon pide ahora (o "EN PAUSA"). Empezar la caza activa la
+rotacion si estaba en pausa. Si el cliente no tiene la CVar autoInteract, avisa y sigue sin
+"ir al objetivo". Errores de la caza: pcall, aviso en rojo en el chat cada 10 s, la rotacion sigue.
+
+TALENTOS Y RAMAS DE LEVEO
+31 planes (todas las ramas de todas las clases; druida Feral gato y oso): 71 puntos,
+validados contra los arboles reales (filas y requisitos), llenan primero la rama principal.
+Solo Cazador Bestias, Paladin Sagrado/Proteccion y Sacerdote Sombra/Sagrado vienen de guias
+(Icy Veins); el resto los arme yo. Rotacion al levear: las ramas con lista de leveo
+propia la usan (Armas, Prot guerrero, Paladin x3, Bestias, Combate, Sombra, Escarcha DK,
+Mejora, Escarcha mago, Afliccion, Feral gato/oso); las demas usan su lista PVE mas extras
+(chaman cura propia, guerrero Carga/Victoria, DK Agarre, mago remate, druida curas).
+Sanadores (Sagrado, Disciplina, Restauracion) levean curando y atacan si nadie esta herido.
+La rama elegida se guarda por personaje (si no hay, la DPS propia).
+Talentos automaticos (NO por defecto): pone los puntos libres del plan fuera de combate.
+
+RENDIMIENTO
+Botones se rehacen 0.5 s despues de rafagas de eventos; marcos sin trabajo detenidos;
+sanadores sin crear tablas cada 0.1 s; bolsas solo vigiladas en el picaro.
+
+PROBADO EN EL JUEGO (Esteffan): cazador, sacerdote, chaman, teclas nuevas.
+TERCERA PRUEBA (Esteffan): ya funciona (selecciona y ataca). Pedido: no despojar con enemigos
+atacando (hecho) y girar hacia el enemigo de espaldas (hecho).
+SEGUNDA PRUEBA (Esteffan): no camino; la mascota peleo pero no selecciono al enemigo; con el
+enemigo seleccionado a mano tampoco roto. Sospecha: la caza no llego a arrancar (SetCVar de
+autoInteract fallando en el cliente del navegador); en Leveo sin caza solo el click derecho
+inicia la pelea. Pendiente confirmar con la linea "Pide:" y la consola de Python.
+PRIMERA PRUEBA DE LA CAZA (Esteffan): la rotacion no actuo. Causa probable: "interactuar" se pedia
+sin parar con el enemigo lejos y tapaba la rotacion (corregido con el limite de 3 intentos).
+Sin probar: caza con patrulla (autoInteract, Alt+teclado numerico, tecla mantenida en el navegador), asistir al foco, pelea solo aprobada, guepardo opcional, arreglos del 16-dic (chaman sin mana, mono/guepardo/marca), interfaz nueva, ramas de leveo nuevas, venenos, foco de sanadores, mano izquierda del chaman, Oso temible,
+ahorro con varita, minimapa, talentos automaticos, raciales y las demas clases
+(todo eso solo con API simulada).

@@ -1,0 +1,238 @@
+"""Asistente.exe: instala o actualiza el addon, se actualiza a si mismo y arranca el lector de teclas.
+
+Al abrirlo:
+  1. Si hay una version nueva publicada (Releases del repositorio publico en GitHub), la
+     descarga, se reemplaza y vuelve a arrancar.
+  2. Copia el addon que lleva dentro a la carpeta AddOns de Last Havens si falta o es mas viejo.
+  3. Arranca asistente.py (lee el cuadro del addon y pulsa las teclas).
+
+config.json (lo crea GitHub al compilar): {"repo": "usuario/Asistente"}. Repositorio publico: sin token.
+(Si algun dia el repositorio pasa a privado, se puede anadir "token" de solo lectura y sigue funcionando.)
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+NOMBRE_EXE = "Asistente.exe"
+API = "https://api.github.com"
+
+
+# ------------------------------------------------------------------ rutas
+def base():
+    """Carpeta con los archivos empaquetados (dentro del .exe) o la del script."""
+    return getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+
+
+def congelado():
+    return bool(getattr(sys, "frozen", False))
+
+
+def carpeta_datos():
+    """Ajustes del lanzador (ruta de AddOns elegida a mano)."""
+    d = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "AsistenteLH")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def leer_json(ruta):
+    try:
+        with open(ruta, encoding="utf-8-sig") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def guardar_json(ruta, datos):
+    with open(ruta, "w", encoding="utf-8") as f:
+        json.dump(datos, f, indent=2)
+
+
+# ------------------------------------------------------------------ versiones
+def version_toc(carpeta_addon):
+    """Lee '## Version: x.y.z' del .toc del addon ('0' si no hay)."""
+    try:
+        with open(os.path.join(carpeta_addon, "Asistente.toc"), encoding="utf-8-sig") as f:
+            for linea in f:
+                if linea.lower().startswith("## version:"):
+                    return linea.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return "0"
+
+
+def como_tupla(v):
+    partes = []
+    for p in v.strip().lstrip("vV").split("."):
+        num = "".join(c for c in p if c.isdigit())
+        partes.append(int(num) if num else 0)
+    return tuple(partes + [0] * (3 - len(partes)))
+
+
+VERSION = version_toc(os.path.join(base(), "Asistente"))
+
+
+# ------------------------------------------------------------------ addon
+def carpeta_addons():
+    """AddOns de la aplicacion de Last Havens: %APPDATA%\\Lasthavens\\AddOns (o la elegida)."""
+    ajustes_ruta = os.path.join(carpeta_datos(), "ajustes.json")
+    ajustes = leer_json(ajustes_ruta)
+    candidatas = [ajustes.get("addons"),
+                  os.path.join(os.environ.get("APPDATA", ""), "Lasthavens", "AddOns")]
+    for c in candidatas:
+        if c and os.path.isdir(c):
+            return c
+    print("No encuentro la carpeta AddOns de Last Havens.")
+    print(r"Suele estar en C:\Users\<usuario>\AppData\Roaming\Lasthavens\AddOns")
+    while True:
+        c = input("Pega aqui la ruta de la carpeta AddOns (Enter para saltar): ").strip().strip('"')
+        if not c:
+            return None
+        if os.path.isdir(c):
+            ajustes["addons"] = c
+            guardar_json(ajustes_ruta, ajustes)
+            return c
+        print("Esa carpeta no existe.")
+
+
+def instalar_addon():
+    origen = os.path.join(base(), "Asistente")
+    if not os.path.isdir(origen):
+        return
+    addons = carpeta_addons()
+    if not addons:
+        print("Addon sin instalar: copia la carpeta Asistente a AddOns a mano.")
+        return
+    destino = os.path.join(addons, "Asistente")
+    instalada = version_toc(destino)
+    if os.path.isdir(destino) and como_tupla(instalada) >= como_tupla(VERSION):
+        print(f"Addon al dia (version {instalada}).")
+        return
+    # Se reemplaza la carpeta entera (los ajustes del addon estan en WTF, no aqui)
+    temporal = destino + ".nuevo"
+    shutil.rmtree(temporal, ignore_errors=True)
+    shutil.copytree(origen, temporal)
+    shutil.rmtree(destino, ignore_errors=True)
+    os.replace(temporal, destino)
+    if instalada == "0":
+        print(f"Addon instalado (version {VERSION}) en {destino}")
+    else:
+        print(f"Addon actualizado: {instalada} -> {VERSION}. Si el juego esta abierto, escribe /reload")
+
+
+# ------------------------------------------------------------------ actualizacion
+class _SinRedireccion(urllib.request.HTTPRedirectHandler):
+    """GitHub redirige la descarga a otro servidor que no acepta el token: se sigue a mano."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _pedir(url, token=None, accept="application/vnd.github+json", seguir=True):
+    cab = {"User-Agent": "AsistenteLH", "Accept": accept}
+    if token:
+        cab["Authorization"] = "Bearer " + token
+    req = urllib.request.Request(url, headers=cab)
+    abridor = urllib.request.build_opener(_SinRedireccion) if not seguir else urllib.request.build_opener()
+    try:
+        return abridor.open(req, timeout=20)
+    except urllib.error.HTTPError as e:
+        if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
+            # Descarga real, sin el token
+            return urllib.request.urlopen(
+                urllib.request.Request(e.headers["Location"], headers={"User-Agent": "AsistenteLH"}),
+                timeout=120)
+        raise
+
+
+def buscar_actualizacion(cfg):
+    """(version, url del .exe) si hay una version mas nueva publicada; si no, None."""
+    repo, token = cfg.get("repo"), cfg.get("token")
+    if not repo:
+        return None
+    with _pedir(f"{API}/repos/{repo}/releases/latest", token) as r:
+        datos = json.load(r)
+    nueva = (datos.get("tag_name") or "").lstrip("vV")
+    if not nueva or como_tupla(nueva) <= como_tupla(VERSION):
+        return None
+    for a in datos.get("assets", []):
+        if a.get("name", "").lower() == NOMBRE_EXE.lower():
+            # Publico: enlace directo de descarga. Privado (con token): por la API.
+            return nueva, (a["url"] if token else a.get("browser_download_url") or a["url"])
+    return None
+
+
+def descargar(url, token, destino):
+    with _pedir(url, token, accept="application/octet-stream", seguir=not token) as r, open(destino, "wb") as f:
+        shutil.copyfileobj(r, f)
+    if os.path.getsize(destino) < 1_000_000:  # un .exe de PyInstaller pesa varios MB
+        raise IOError("la descarga salio incompleta")
+
+
+def autoactualizar():
+    """Solo en el .exe: descarga la version nueva, se reemplaza y vuelve a arrancar."""
+    if not congelado():
+        return
+    exe = sys.executable
+    viejo = exe + ".old"
+    try:
+        os.remove(viejo)  # restos de la actualizacion anterior
+    except OSError:
+        pass
+    cfg = leer_json(os.path.join(base(), "config.json"))
+    try:
+        hay = buscar_actualizacion(cfg)
+    except Exception as e:  # sin internet, GitHub caido...: se sigue con esta version
+        print(f"No se pudo buscar actualizaciones ({e}). Sigo con la version {VERSION}.")
+        return
+    if not hay:
+        print(f"Asistente al dia (version {VERSION}).")
+        return
+    nueva, url = hay
+    print(f"Descargando la version {nueva}...")
+    temporal = exe + ".nuevo"
+    try:
+        descargar(url, cfg.get("token"), temporal)
+        # Windows deja renombrar un .exe en uso, pero no sobrescribirlo
+        os.replace(exe, viejo)
+        os.replace(temporal, exe)
+    except Exception as e:
+        print(f"No se pudo actualizar ({e}). Sigo con la version {VERSION}.")
+        try:
+            if not os.path.exists(exe) and os.path.exists(viejo):
+                os.replace(viejo, exe)
+            os.remove(temporal)
+        except OSError:
+            pass
+        return
+    print(f"Actualizado a la version {nueva}. Reiniciando...")
+    time.sleep(1)
+    subprocess.Popen([exe] + sys.argv[1:])
+    sys.exit(0)
+
+
+# ------------------------------------------------------------------ inicio
+def main():
+    print(f"=== Asistente {VERSION} ===")
+    autoactualizar()
+    try:
+        instalar_addon()
+    except Exception as e:
+        print(f"No se pudo instalar el addon ({e}).")
+    print("Lector de teclas en marcha. Entra al juego y activa el asistente. Cerrar: Ctrl+C o cerrar esta ventana.\n")
+    import asistente  # solo Windows: teclado y captura de pantalla
+    asistente.main()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
+    except Exception as e:
+        print(f"\nError: {e}")
+        input("Pulsa Enter para cerrar.")

@@ -1,0 +1,23 @@
+ASISTENTE - INSTALACION Y USO
+
+No hace falta instalar Python ni nada mas.
+
+1. Guarda Asistente.exe en cualquier carpeta (por ejemplo, el Escritorio).
+
+2. Abre Asistente.exe.
+   - Si Windows muestra "Windows protegio su PC": pulsa "Mas informacion" y luego
+     "Ejecutar de todas formas". Sale porque el programa no tiene firma digital de pago y
+     simula pulsaciones de teclado; es normal en este tipo de herramientas.
+   - La primera vez instala el addon en %APPDATA%\Lasthavens\AddOns\Asistente.
+     Si no encuentra esa carpeta, te pide la ruta.
+   - Cada vez que lo abres busca actualizaciones y se pone al dia solo.
+
+3. Deja abierta la ventana negra de Asistente mientras juegas (es la que pulsa las teclas).
+
+4. Abre el juego (aplicacion de Last Havens), entra con tu personaje y escribe /asis
+   para elegir modo y rotacion. Activar o pausar: F8 o clic derecho en el boton del minimapa.
+   El juego tiene que estar en primer plano para que funcione.
+
+5. Para cerrar: cierra la ventana negra (o Ctrl+C dentro de ella).
+
+Si el addon se actualizo con el juego abierto, escribe /reload.
