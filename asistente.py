@@ -8,10 +8,12 @@ en el navegador Ctrl+numero cambia de pestana, Ctrl+mas/menos hace zoom y
 las teclas F recargan, abren menus o ponen pantalla completa.
 """
 import ctypes
+import os
 import time
 from ctypes import wintypes
 
 import mss
+import mss.tools
 
 user32 = ctypes.windll.user32
 user32.SetProcessDPIAware()
@@ -144,8 +146,35 @@ def leer(captura, hwnd, pos):
     return decodificar(img.pixel(0, 0))
 
 
+def titulo(hwnd):
+    buf = ctypes.create_unicode_buffer(200)
+    user32.GetWindowTextW(hwnd, buf, 200)
+    return buf.value or "(sin titulo)"
+
+
+def carpeta_programa():
+    import sys
+    return os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.getcwd()
+
+
+def guardar_diagnostico(captura, hwnd):
+    """Captura de la ventana donde no se encuentra el addon (para mandarla y ver que pasa)."""
+    x0, y0, ancho, alto = origen(hwnd)
+    if ancho < 40 or alto < 20:
+        return None
+    try:
+        img = captura.grab({"left": x0, "top": y0, "width": min(ancho, 400), "height": min(alto, 200)})
+        ruta = os.path.join(carpeta_programa(), "diagnostico.png")
+        mss.tools.to_png(img.rgb, img.size, output=ruta)
+        return ruta
+    except Exception:
+        return None
+
+
 def main():
     posiciones, busquedas = {}, {}
+    sin_marca, avisado, estado = {}, set(), None
+    consola = ctypes.windll.kernel32.GetConsoleWindow()
     ultimo, anterior = 0.0, None
     mantenida = None  # tecla que se esta manteniendo pulsada (girar en la caza)
 
@@ -171,9 +200,27 @@ def main():
                         busquedas[hwnd] = time.monotonic()
                         posiciones[hwnd] = buscar(captura, hwnd)
                         if posiciones[hwnd] and not pos:
-                            print("Addon encontrado.")
+                            print(f"Addon encontrado en la ventana '{titulo(hwnd)}'.")
+                            sin_marca.pop(hwnd, None)
+                        elif not posiciones[hwnd] and hwnd != consola:
+                            # Diagnostico: 10 s con una ventana al frente sin ver el cuadro del addon
+                            desde = sin_marca.setdefault(hwnd, time.monotonic())
+                            if time.monotonic() - desde > 10 and hwnd not in avisado:
+                                avisado.add(hwnd)
+                                _, _, ancho, alto = origen(hwnd)
+                                ruta = guardar_diagnostico(captura, hwnd)
+                                print(f"No veo el cuadro del addon en la ventana '{titulo(hwnd)}' ({ancho}x{alto}).")
+                                print("  - Si es el juego: entra con el personaje (el cuadro sale arriba a la izquierda,")
+                                print("    con una marca rosa) y revisa que el addon este activado en la lista de addons.")
+                                if ruta:
+                                    print(f"  - Captura guardada en {ruta} (mandala si sigue sin funcionar).")
                     continue
                 foco, boton = senal
+                nuevo = "espera" if not boton else "pide"
+                if nuevo != estado:
+                    estado = nuevo
+                    if nuevo == "espera":
+                        print("Addon en espera: no pide ninguna tecla (en pausa, o sin pelea: en Leveo, clic derecho al enemigo).")
                 if foco == 6 and boton and boton <= len(TECLAS):
                     # Mantener pulsada mientras el addon la pida (girar)
                     if mantenida != boton:

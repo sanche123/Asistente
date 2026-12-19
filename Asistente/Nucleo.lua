@@ -227,6 +227,24 @@ for _, e in ipairs({ "PLAYER_LOGIN", "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED",
   "PLAYER_TALENT_UPDATE", "UNIT_SPELLCAST_SENT", "UI_ERROR_MESSAGE" }) do
   raiz:RegisterEvent(e)
 end
+-- Leveo: si tienes un enemigo seleccionado 4 s y la pelea no empieza, recuerda el clic derecho
+-- (una vez por enemigo)
+local aviso, avisoObj, avisoDesde, avisados = CreateFrame("Frame"), nil, 0, {}
+local avisoT = 0
+aviso:SetScript("OnUpdate", function(_, dt)
+  avisoT = avisoT + dt
+  if avisoT < 0.5 then return end
+  avisoT = 0
+  if not (activo and A.db and A.enLeveo() and not (A.caza and A.caza.activo)) then avisoObj = nil; return end
+  local g = A.p.obj() and not UnitAffectingCombat("player") and not A.p.pelea() and UnitGUID("target")
+  if not g then avisoObj = nil; return end
+  if g ~= avisoObj then avisoObj, avisoDesde = g, GetTime(); return end
+  if GetTime() - avisoDesde > 4 and not avisados[g] then
+    avisados[g] = true
+    A.msg("|cffffff00en Leveo la pelea empieza con CLIC DERECHO sobre el enemigo (o con la caza de mision).|r")
+  end
+end)
+
 -- A los pocos segundos de entrar: dice que identificadores fallan
 local rep, esperado = CreateFrame("Frame"), 0
 rep:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -288,7 +306,8 @@ raiz:SetScript("OnEvent", function(_, e, unidad, hechizo)
       if A.db.raciales == nil then A.db.raciales = true end
       if A.db.autoTalentos == nil then A.db.autoTalentos = false end
       if A.db.guepardo == nil then A.db.guepardo = true end
-      A.msg("escribe /asis para configurar. Activar/pausar: " .. A.db.tecla)
+      A.version = GetAddOnMetadata and GetAddOnMetadata("Asistente", "Version") or "?"
+      A.msg(A.version .. " cargado. Escribe /asis para configurar. Activar/pausar: " .. A.db.tecla)
       A.configurar()
     else
       A.programarConfig(0.5) -- SPELLS_CHANGED llega en rafagas: una sola vez al final

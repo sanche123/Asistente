@@ -107,6 +107,15 @@ con la orden y la tecla que el addon pide ahora (o "EN PAUSA"). Empezar la caza 
 rotacion si estaba en pausa. Si el cliente no tiene la CVar autoInteract, avisa y sigue sin
 "ir al objetivo". Errores de la caza: pcall, aviso en rojo en el chat cada 10 s, la rotacion sigue.
 
+DIAGNOSTICO (v1.0.2)
+Addon: al entrar dice "Asistente: X.Y.Z cargado" (GetAddOnMetadata) y /asis muestra la version.
+Leveo: con un enemigo seleccionado 4 s sin pelea, recuerda en el chat el CLIC DERECHO (1 vez por enemigo).
+Consola del .exe: "Addon encontrado en la ventana '...'", "Addon en espera..." al dejar de pedir
+teclas; si en 10 s no ve el cuadro en la ventana del frente, lo dice y guarda diagnostico.png
+junto al .exe. Lanzador: acepta la ruta pegada como AddOns, AddOns\Asistente o la carpeta del
+juego (y corrige ajustes.json); dice donde instalo y que version debe anunciar el chat.
+Caso: el administrador (guerrero, ruta de AddOns distinta pegada a mano) no veia teclas en la consola.
+
 GUERRERO LEVEO (v1.0.1)
 Armas: Hender solo con el enemigo >30%; Atronar solo con 2+ enemigos pegandote (combat log 4 s).
 Furia (lista propia via F.perfil(..., ramas)): Postura de batalla para cargar y luego rabiosa;

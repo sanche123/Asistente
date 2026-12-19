@@ -188,7 +188,7 @@ local bCaza = boton(20, -260, 180, "Caza de mision...", function() A.abrirCaza()
 function refrescar()
   local clase = miClase()
   if not clase then return end
-  cabecera:SetText("Asistente - " .. clase[2] .. " (" .. (UnitName("player") or "") .. ")")
+  cabecera:SetText("Asistente " .. (A.version or "") .. " - " .. clase[2] .. " (" .. (UnitName("player") or "") .. ")")
   for m, b in pairs(modos) do
     if A.db.modo == m then b:LockHighlight() else b:UnlockHighlight() end
   end

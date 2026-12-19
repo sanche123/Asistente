@@ -77,19 +77,36 @@ VERSION = version_toc(os.path.join(base(), "Asistente"))
 
 
 # ------------------------------------------------------------------ addon
+def normalizar(c):
+    """Acepta la carpeta AddOns, la del addon (.../AddOns/Asistente) o la del juego (con AddOns dentro)."""
+    if not c:
+        return c
+    c = os.path.normpath(c.strip().strip('"'))
+    if os.path.basename(c).lower() == "asistente":
+        c = os.path.dirname(c)
+    if os.path.basename(c).lower() != "addons":
+        for nombre in ("AddOns", os.path.join("Interface", "AddOns")):
+            if os.path.isdir(os.path.join(c, nombre)):
+                return os.path.join(c, nombre)
+    return c
+
+
 def carpeta_addons():
     """AddOns de la aplicacion de Last Havens: %APPDATA%\\Lasthavens\\AddOns (o la elegida)."""
     ajustes_ruta = os.path.join(carpeta_datos(), "ajustes.json")
     ajustes = leer_json(ajustes_ruta)
-    candidatas = [ajustes.get("addons"),
+    candidatas = [normalizar(ajustes.get("addons")),
                   os.path.join(os.environ.get("APPDATA", ""), "Lasthavens", "AddOns")]
     for c in candidatas:
         if c and os.path.isdir(c):
+            if ajustes.get("addons") and c != ajustes["addons"] and c == candidatas[0]:
+                ajustes["addons"] = c  # corrige una ruta pegada de mas (...\AddOns\Asistente)
+                guardar_json(ajustes_ruta, ajustes)
             return c
     print("No encuentro la carpeta AddOns de Last Havens.")
     print(r"Suele estar en C:\Users\<usuario>\AppData\Roaming\Lasthavens\AddOns")
     while True:
-        c = input("Pega aqui la ruta de la carpeta AddOns (Enter para saltar): ").strip().strip('"')
+        c = normalizar(input("Pega aqui la ruta de la carpeta AddOns (Enter para saltar): "))
         if not c:
             return None
         if os.path.isdir(c):
@@ -110,7 +127,7 @@ def instalar_addon():
     destino = os.path.join(addons, "Asistente")
     instalada = version_toc(destino)
     if os.path.isdir(destino) and como_tupla(instalada) >= como_tupla(VERSION):
-        print(f"Addon al dia (version {instalada}).")
+        print(f"Addon al dia (version {instalada}) en {destino}")
         return
     # Se reemplaza la carpeta entera (los ajustes del addon estan en WTF, no aqui)
     temporal = destino + ".nuevo"
@@ -121,7 +138,10 @@ def instalar_addon():
     if instalada == "0":
         print(f"Addon instalado (version {VERSION}) en {destino}")
     else:
-        print(f"Addon actualizado: {instalada} -> {VERSION}. Si el juego esta abierto, escribe /reload")
+        print(f"Addon actualizado: {instalada} -> {VERSION} en {destino}. Si el juego esta abierto, escribe /reload")
+    print(f"Al entrar al juego, el chat debe decir 'Asistente: {VERSION} cargado'. Si dice otra version")
+    print("o no lo dice, el juego carga los addons de otra carpeta: cierra esto y borra")
+    print(f"{os.path.join(carpeta_datos(), 'ajustes.json')} para volver a elegirla.")
 
 
 # ------------------------------------------------------------------ actualizacion
