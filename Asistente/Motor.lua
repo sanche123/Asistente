@@ -169,13 +169,16 @@ function A.fabrica(cfg)
   end
 
   -- extra: entradas de leveo que se anaden delante cuando la rama levea con su lista PVE
-  function F.perfil(modos, leveo, extra)
+  -- ramas: listas de leveo completas para ramas sin lista propia ([spec] = "..."), en lugar de extra + PVE
+  function F.perfil(modos, leveo, extra, ramas)
     local function lista(s)
       local texto
       if A.db.modo == "LEVEO" then
         local o = A.opcionLeveo()
         if o and o.propia and o.spec == s then
           texto = type(leveo) == "table" and (leveo[o.rol] or leveo.DPS) or leveo
+        elseif ramas and ramas[s] then
+          texto = ramas[s]
         else
           texto = (extra or "") .. " " .. (modos.PVE[s] or "")
         end

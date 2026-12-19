@@ -307,6 +307,9 @@ function C.decidir()
       return "interactuar"
     end
     if ahora < (P.girarHasta or 0) then return "girar" end
+    -- Guerrero: si la Carga (o Interceptar) esta lista y a tiro, la usa la rotacion en vez de correr
+    -- (con la postura equivocada, la rotacion cambia antes a la de batalla)
+    if not aTiro() and not UnitAffectingCombat("player") and A.cargaPosible and A.cargaPosible() then return end
     if not aTiro() and not C.sinInteract then
       -- Si "interactuar" no mueve al personaje (tecla o "clic para moverse" sin efecto),
       -- tras 3 intentos se deja de usar y la rotacion sigue sola.

@@ -65,7 +65,7 @@ LOGICA
   Cazador PVE/PVP: como antes (Mono a melee, Marca a distancia con mas de 50% de vida).
   Chaman: arma (Muerdepiedras/Lengua de fuego/Viento
   furioso; Vida terrestre sanador) y Totem abrasador. Picaro: venenos de las bolsas.
-  Druida: Oso temible desde el 40. Guerrero: Carga. Brujo: Piel de demonio antes del 20.
+  Druida: Oso temible desde el 40. Guerrero: Carga (Leveo: baile de posturas, ver abajo). Brujo: Piel de demonio antes del 20.
 - Leveo: sacerdote abre con Explosion mental (o Punicion); mago remata con Explosion de fuego
   (<25%); picaro/gato rematan con 2+ puntos bajo 30% (sin Desgarrar); guerrero Ejecutar primero.
 
@@ -106,6 +106,14 @@ Ventana de caza: fija mientras la caza esta activa (vuelve a salir si se cierra)
 con la orden y la tecla que el addon pide ahora (o "EN PAUSA"). Empezar la caza activa la
 rotacion si estaba en pausa. Si el cliente no tiene la CVar autoInteract, avisa y sigue sin
 "ir al objetivo". Errores de la caza: pcall, aviso en rojo en el chat cada 10 s, la rotacion sigue.
+
+GUERRERO LEVEO (v1.0.1)
+Armas: Hender solo con el enemigo >30%; Atronar solo con 2+ enemigos pegandote (combat log 4 s).
+Furia (lista propia via F.perfil(..., ramas)): Postura de batalla para cargar y luego rabiosa;
+antes del 30 (sin rabiosa) se queda en batalla con Hender y Abrumar.
+Proteccion: Postura de batalla para cargar y luego defensiva.
+"Carga lista" = fuera de combate, enemigo aprobado a 8-25 m, sin enfriamiento.
+Caza: si la Carga esta lista y a tiro (A.cargaPosible), no corre: deja cargar a la rotacion.
 
 TALENTOS Y RAMAS DE LEVEO
 31 planes (todas las ramas de todas las clases; druida Feral gato y oso): 71 puntos,

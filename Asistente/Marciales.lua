@@ -39,6 +39,40 @@ do
   F.golpe("lanzar", 57755, "Lanzamiento heroico", function() return not F.cerca() end)
   F.golpe("carga", 100, "Carga para abrir", function() return not UnitAffectingCombat("player") and not F.cerca() end)
 
+  -- LEVEO -----------------------------------------------------------------
+  -- Enemigos distintos que te han pegado en los ultimos 4 s (Atronar solo si son 2 o mas)
+  local atacantes, yo = {}, nil
+  local reg = CreateFrame("Frame")
+  reg:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+  reg:SetScript("OnEvent", function(_, _, _, ev, origen, _, _, destino)
+    yo = yo or UnitGUID("player")
+    if destino == yo and origen and (ev == "SWING_DAMAGE" or ev == "SWING_MISSED" or ev == "SPELL_DAMAGE"
+      or ev == "RANGE_DAMAGE") then atacantes[origen] = GetTime() end
+  end)
+  local function cuantosAtacan()
+    local n, ahora = 0, GetTime()
+    for g, t in pairs(atacantes) do
+      if ahora - t < 4 then n = n + 1 else atacantes[g] = nil end
+    end
+    return n
+  end
+  -- Carga lista: fuera de combate, enemigo aprobado a su distancia (8-25 m) y sin enfriamiento
+  local function cargaLista()
+    local c = N(100)
+    return c and sabe(c) and not UnitAffectingCombat("player") and P.pelea()
+      and GetSpellCooldown(c) == 0 and IsSpellInRange(c, "target") == 1
+  end
+  -- Baile de posturas para abrir con Carga (solo en batalla): fuera de combate y con la Carga
+  -- lista, Postura de batalla; en pelea, la de la rama (sin ira que perder fuera de combate).
+  F.forma("batallacarga", 2457, "Postura de batalla para cargar", function() return cargaLista() end)
+  F.forma("berserkerlv", 2458, "Postura rabiosa (en pelea)", function() return not cargaLista() end)
+  F.forma("defensivalv", 71, "Postura defensiva (en pelea)", function() return not cargaLista() end)
+  -- Furia antes del 30 (sin Postura rabiosa): se queda en batalla
+  F.forma("batallafuria", 2457, "Postura de batalla (sin rabiosa)", function() return not sabe(N(2458)) end)
+  F.dot("rendlv", 772, "Hender (enemigo con mas de 30%)", function() return P.vida("target") > 0.3 end)
+  h("truenolv", 6343, "Atronar con 2 o mas enemigos", function(r)
+    return F.mele() and not P.mio(r.h) and cuantosAtacan() >= 2 end)
+
   local MODOS = {
     PVE = { "batalla carga grito sangre rend mortal ejecutar sobrepoder torbellino embate golpe atacar",
             "berserker grito sangre deseo imprudencia ejecutar sanguinaria torbellino embate golpe atacar",
@@ -48,9 +82,12 @@ do
             "defensiva comandante bashe hamstring interceptar choque revancha devastar golpe bloqueo atacar" },
   }
   local perfil = F.perfil(MODOS, {
-    DPS = "batalla carga grito sangre victoria ejecutar rend mortal sobrepoder trueno golpe atacar",
-    TANQUE = "defensiva grito comandante sangre victoria provocar bloqueo choque revancha trueno desmoralizador devastar rend golpe atacar",
-  }, "carga victoria")
+    DPS = "batalla carga grito sangre victoria ejecutar rendlv mortal sobrepoder truenolv golpe atacar",
+    TANQUE = "batallacarga carga defensivalv grito comandante sangre victoria provocar bloqueo choque revancha trueno desmoralizador devastar rendlv golpe atacar",
+  }, "carga victoria", {
+    -- Furia: Carga en batalla y luego rabiosa; antes del 30, en batalla con Hender y Abrumar
+    [2] = "batallacarga batallafuria carga berserkerlv grito sangre victoria deseo imprudencia ejecutar sanguinaria torbellino embate rendlv sobrepoder golpe atacar",
+  })
   A.perfiles.WARRIOR = { perfil, perfil, perfil }
   A.leveoRol.WARRIOR = { TANQUE = { rama = "Proteccion", spec = 3, talentos = { {12287,3}, {12298,5}, {50685,3}, {12797,2}, {29598,2}, {12301,2}, {12297,5}, {12809,1}, {12312,2}, {16538,5}, {29593,2}, {29787,3}, {29140,3}, {12311,2}, {20243,1}, {57499,1}, {47294,3}, {46951,3}, {46945,2}, {58872,2}, {46968,1}, {50720,1}, {12975,1}, {12299,2}, {12282,3}, {12286,2}, {12295,3}, {12285,2}, {16462,1}, {61216,3} } } }
   A.leveo.WARRIOR = { rama = "Armas", spec = 1, talentos = { {12286,2}, {12282,3}, {12285,2}, {16462,3}, {12290,2}, {12296,1}, {16493,2}, {56636,3}, {12163,3}, {12328,1}, {12834,3}, {20504,2}, {46854,2}, {12700,1}, {12862,2}, {12294,1}, {46865,2}, {46859,2}, {12700,4}, {29623,1}, {29836,2}, {29723,3}, {46867,5}, {46924,1}, {29834,2}, {61216,3}, {12320,5}, {12287,3}, {12301,2}, {50685,3} } }

@@ -203,6 +203,13 @@ local RANGO = {
   SHAMAN = { porSpec = true, { 403, 8042 }, { mele = true, 17364, 60103 } },
   DRUID = { porSpec = true, { 5176, 8921 }, { mele = true, 33876, 1082, 5221 } },
 }
+-- Guerrero: Carga lista y a tiro (sin mirar la postura: la rotacion pasa a batalla para usarla).
+-- Con ella, la caza deja que la rotacion cargue en vez de correr hasta el enemigo.
+function A.cargaPosible()
+  if A.clase() ~= "WARRIOR" then return false end
+  local n = A.nombre(100)
+  return n and A.sabe(n) and GetSpellCooldown(n) == 0 and IsSpellInRange(n, "target") == 1 or false
+end
 function A.enRangoAsistir(u)
   local t = RANGO[A.clase()]
   if not t then return false end
