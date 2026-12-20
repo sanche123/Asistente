@@ -206,9 +206,6 @@ raiz:SetScript("OnUpdate", function(_, dt)
     end
     ultima = i
     ultimaHora = GetTime()
-    A.ultimaOrden = (botonesDef[i].h or "?") .. "  [" .. (TECLAS[i] or "?") .. (foco == 6 and ", mantenida" or "") .. "]"
-  else
-    A.ultimaOrden = activo and "nada (esperando)" or "nada: el asistente esta EN PAUSA"
   end
   local color = (foco or 0) * 100 + fila * 10 + col
   if color ~= ultimoColor then -- solo se repinta si cambia

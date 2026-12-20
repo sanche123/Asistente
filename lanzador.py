@@ -139,9 +139,6 @@ def instalar_addon():
         print(f"Addon instalado (version {VERSION}) en {destino}")
     else:
         print(f"Addon actualizado: {instalada} -> {VERSION} en {destino}. Si el juego esta abierto, escribe /reload")
-    print(f"Al entrar al juego, el chat debe decir 'Asistente: {VERSION} cargado'. Si dice otra version")
-    print("o no lo dice, el juego carga los addons de otra carpeta: cierra esto y borra")
-    print(f"{os.path.join(carpeta_datos(), 'ajustes.json')} para volver a elegirla.")
 
 
 # ------------------------------------------------------------------ actualizacion

@@ -396,7 +396,7 @@ end)
 
 -- Ventana -----------------------------------------------------------------------
 local v = CreateFrame("Frame", "AsistenteCaza", UIParent)
-v:SetWidth(420); v:SetHeight(262)
+v:SetWidth(420); v:SetHeight(250)
 v:SetPoint("CENTER", 0, 160)
 v:SetFrameStrata("DIALOG")
 v:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -449,8 +449,6 @@ texto(290, -138, "Radio (m)", "GameFontNormalSmall")
 local cRadio = caja(352, -134, 34, true)
 cRadio:SetText("25")
 local estado = texto(24, -216, "", "GameFontHighlightSmall")
-local pide = texto(24, -232, "", "GameFontDisableSmall")
-pide:SetWidth(370)
 estado:SetWidth(370)
 
 local function leer()
@@ -490,8 +488,6 @@ function C.refrescar()
   end
   bIr:SetText(C.activo and "Parar la caza" or "Empezar la caza")
   bPat:SetText("Dar vueltas buscando enemigos: " .. (C.patrulla and "SI" or "NO"))
-  -- Que esta pidiendo el addon ahora mismo (y con que tecla): si Python no la pulsa, se ve aqui
-  pide:SetText(C.activo and ("Pide: " .. (A.ultimaOrden or "nada")) or "")
   estado:SetText(C.activo and ("|cff00ff00Cazando|r - " .. (C.estado or "")) or
     "Ve a la zona de la mision, escribe los enemigos y pulsa Empezar.")
 end
