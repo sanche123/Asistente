@@ -26,6 +26,44 @@ end
 function P.autoataque()
   return A.autoataque or (IsCurrentSpell and A.nombre(6603) and IsCurrentSpell(A.nombre(6603))) and true or false
 end
+-- A melee de verdad: el primer golpe cuerpo a cuerpo conocido de la lista que de respuesta;
+-- si no hay ninguno (niveles bajos, sanadores), el propio "Atacar"; y solo si el cliente no
+-- contesta, la distancia de duelo (unos 10 m). Antes se iba directo a los 10 m y algunas
+-- habilidades de area (Consagracion, Atronar...) salian a 8-10 m sin alcanzar al enemigo.
+function A.aMele(lista, u)
+  u = u or "target"
+  for _, id in ipairs(lista or {}) do
+    local h = N(id)
+    local r = h and sabe(h) and IsSpellInRange(h, u)
+    if r == 0 or r == 1 then return r == 1 end
+  end
+  local at = N(6603)
+  local r = at and IsSpellInRange(at, u)
+  if r == 0 or r == 1 then return r == 1 end
+  return CheckInteractDistance(u, 3) and true or false
+end
+-- Jefe (calavera o worldboss): su cuerpo es tan grande que la distancia de duelo no sirve
+function P.jefe()
+  return UnitClassification("target") == "worldboss" or (UnitLevel("target") or 0) < 0
+end
+-- Enemigos distintos que te pegan CUERPO A CUERPO (golpes blancos) en los ultimos s segundos.
+-- Solo los golpes blancos: un lanzador a 30 m tambien "te pega" y no lo alcanza un Atronar.
+local golpeadores, yoG = {}, nil
+local regG = CreateFrame("Frame")
+regG:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+regG:SetScript("OnEvent", function(_, _, _, ev, origen, _, _, destino)
+  yoG = yoG or UnitGUID("player")
+  if destino == yoG and origen and (ev == "SWING_DAMAGE" or ev == "SWING_MISSED") then
+    golpeadores[origen] = GetTime()
+  end
+end)
+function A.cuantosMele(s)
+  local n, ahora = 0, GetTime()
+  for g, t in pairs(golpeadores) do
+    if ahora - t < (s or 4) then n = n + 1 elseif ahora - t > 30 then golpeadores[g] = nil end
+  end
+  return n
+end
 -- Fuera del alcance cuerpo a cuerpo (o el juego acaba de decir "Estas demasiado lejos")
 function P.lejosMele()
   return (A.errLejos or 0) > GetTime() or not CheckInteractDistance("target", 3)
@@ -93,20 +131,20 @@ function A.fabrica(cfg)
     if GetTime() == meleHora then return meleOk end
     meleHora = GetTime()
     -- Primer golpe cuerpo a cuerpo conocido que de respuesta (5 m reales); si ninguno,
-    -- la distancia de duelo (unos 10 m). Varios porque algunos solo valen en una forma.
-    local ok
-    for _, id in ipairs(MELE) do
-      local h = N(id)
-      local r = h and sabe(h) and IsSpellInRange(h, "target")
-      if r ~= nil and r ~= false then ok = (r == 1) break end
-    end
-    if ok == nil then ok = CheckInteractDistance("target", 3) and true or false end
-    ok = ok and P.obj() and true or false
+    -- "Atacar" y, en ultimo caso, la distancia de duelo. Varios porque algunos solo valen en una forma.
+    local ok = P.obj() and A.aMele(MELE) or false
     if ok then ultimoMele = GetTime() end
     meleOk = ok
     return ok
   end
   function F.cerca() return F.mele() or GetTime() - ultimoMele < 1.5 end
+  -- Pegado al enemigo, para lo que sale de ti (Atronar, Torbellino, Consagracion, Vapuleo...):
+  -- a melee ahora mismo (sin el margen de F.cerca), sin "Estas demasiado lejos" reciente y
+  -- dentro de la distancia de duelo (salvo jefes, que son enormes).
+  function F.pegado()
+    return F.mele() and (A.errLejos or 0) <= GetTime()
+      and (P.jefe() or CheckInteractDistance("target", 3)) and true or false
+  end
 
   function F.h(k, id, texto, si, op)
     local r = op or {}

@@ -18,14 +18,26 @@ do
   F.golpe("sobrepoder", 7384, "Sobrepoder")
   F.golpe("ejecutar", 5308, "Ejecutar bajo 20%", function() return P.vida("target") < 0.2 end)
   h("embate", 1464, "Embate (con su proc)", function(r) return P.rango(r) and P.tengo(N(46916)) end)
-  h("torbellino", 1680, "Torbellino", function() return F.mele() end)
+  h("torbellino", 1680, "Torbellino (pegado al enemigo)", function() return F.pegado() end)
   F.golpe("sanguinaria", 23881, "Sed de sangre")
-  h("golpe", 78, "Golpe heroico (gasta rabia)", function(r) return F.mele() and rabia() >= 50 and not IsCurrentSpell(r.h) end)
-  h("trueno", 6343, "Trueno", function(r) return F.mele() and not P.mio(r.h) end)
+  -- Golpe heroico y Hendidura van en el siguiente golpe: nunca los dos a la vez
+  local function enCola() return IsCurrentSpell(N(78) or "") or IsCurrentSpell(N(845) or "") end
+  h("golpe", 78, "Golpe heroico (gasta rabia)", function() return F.mele() and rabia() >= 50 and not enCola() end)
+  h("hendidura", 845, "Hendidura con 2+ enemigos pegandote", function()
+    return F.mele() and rabia() >= 40 and A.cuantosMele() >= 2 and not enCola() end)
+  h("trueno", 6343, "Atronar (pegado al enemigo)", function(r) return F.pegado() and not P.mio(r.h) end)
   F.golpe("choque", 23922, "Choque de escudo")
   F.golpe("revancha", 6572, "Revancha")
   F.golpe("devastar", 20243, "Devastar")
-  h("desmoralizador", 1160, "Grito desmoralizador", function(r) return F.mele() and not P.mio(r.h) end)
+  h("desmoralizador", 1160, "Grito desmoralizador (pegado al enemigo)", function(r) return F.pegado() and not P.mio(r.h) end)
+  h("onda", 46968, "Ola de choque (pegado al enemigo, mirandolo)", function() return F.pegado() end)
+  F.golpe("conmocion", 12809, "Golpe conmocionador")
+  h("barrido", 12328, "Golpes de barrido con 2+ enemigos pegandote", function()
+    return F.pegado() and A.cuantosMele() >= 2 end)
+  h("filo", 46924, "Filotormenta con 3+ enemigos (o cooldowns)", function()
+    return F.pegado() and (A.cuantosMele() >= 3 or P.fuerte()) end)
+  h("rabiaB", 18499, "Rabia rabiosa si falta rabia", function()
+    return P.pelea() and F.mele() and rabia() < 30 end)
   h("bloqueo", 2565, "Bloqueo de escudo bajo 70%", function() return F.mele() and P.vida("player") < 0.7 end)
   h("provocar", 355, "Provocar", function(r)
     return P.rango(r) and UnitExists("targettarget") and not UnitIsUnit("targettarget", "player") end)
@@ -40,22 +52,6 @@ do
   F.golpe("carga", 100, "Carga para abrir", function() return not UnitAffectingCombat("player") and not F.cerca() end)
 
   -- LEVEO -----------------------------------------------------------------
-  -- Enemigos distintos que te han pegado en los ultimos 4 s (Atronar solo si son 2 o mas)
-  local atacantes, yo = {}, nil
-  local reg = CreateFrame("Frame")
-  reg:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-  reg:SetScript("OnEvent", function(_, _, _, ev, origen, _, _, destino)
-    yo = yo or UnitGUID("player")
-    if destino == yo and origen and (ev == "SWING_DAMAGE" or ev == "SWING_MISSED" or ev == "SPELL_DAMAGE"
-      or ev == "RANGE_DAMAGE") then atacantes[origen] = GetTime() end
-  end)
-  local function cuantosAtacan()
-    local n, ahora = 0, GetTime()
-    for g, t in pairs(atacantes) do
-      if ahora - t < 4 then n = n + 1 else atacantes[g] = nil end
-    end
-    return n
-  end
   -- Carga lista: fuera de combate, enemigo aprobado a su distancia (8-25 m) y sin enfriamiento
   local function cargaLista()
     local c = N(100)
@@ -70,23 +66,24 @@ do
   -- Furia antes del 30 (sin Postura rabiosa): se queda en batalla
   F.forma("batallafuria", 2457, "Postura de batalla (sin rabiosa)", function() return not sabe(N(2458)) end)
   F.dot("rendlv", 772, "Hender (enemigo con mas de 30%)", function() return P.vida("target") > 0.3 end)
-  h("truenolv", 6343, "Atronar con 2 o mas enemigos", function(r)
-    return F.mele() and not P.mio(r.h) and cuantosAtacan() >= 2 end)
+  -- Atronar al levear: pegado al enemigo y con 2+ enemigos pegandote cuerpo a cuerpo
+  h("truenolv", 6343, "Atronar pegado al enemigo con 2+ enemigos encima", function(r)
+    return F.pegado() and not P.mio(r.h) and A.cuantosMele() >= 2 end)
 
   local MODOS = {
-    PVE = { "batalla carga grito sangre rend mortal ejecutar sobrepoder torbellino embate golpe atacar",
-            "berserker grito sangre deseo imprudencia ejecutar sanguinaria torbellino embate golpe atacar",
-            "defensiva comandante sangre provocar choque revancha devastar trueno desmoralizador golpe bloqueo atacar" },
+    PVE = { "batalla carga grito sangre barrido filo rend mortal ejecutar sobrepoder torbellino embate hendidura golpe atacar",
+            "berserker grito sangre rabiaB deseo imprudencia ejecutar sanguinaria torbellino embate hendidura golpe atacar",
+            "defensiva comandante sangre provocar choque revancha onda conmocion devastar trueno desmoralizador hendidura golpe bloqueo atacar" },
     PVP = { "batalla grito pummel hamstring interceptar lanzar rend mortal ejecutar sobrepoder golpe atacar",
             "berserker grito pummel hamstring interceptar lanzar ejecutar sanguinaria torbellino golpe imprudencia atacar",
             "defensiva comandante bashe hamstring interceptar choque revancha devastar golpe bloqueo atacar" },
   }
   local perfil = F.perfil(MODOS, {
-    DPS = "batalla carga grito sangre victoria ejecutar rendlv mortal sobrepoder truenolv golpe atacar",
-    TANQUE = "batallacarga carga defensivalv grito comandante sangre victoria provocar bloqueo choque revancha trueno desmoralizador devastar rendlv golpe atacar",
+    DPS = "batalla carga grito sangre victoria ejecutar barrido filo rendlv mortal sobrepoder truenolv hendidura golpe atacar",
+    TANQUE = "batallacarga carga defensivalv grito comandante sangre victoria provocar bloqueo choque revancha onda conmocion trueno desmoralizador devastar rendlv hendidura golpe atacar",
   }, "carga victoria", {
     -- Furia: Carga en batalla y luego rabiosa; antes del 30, en batalla con Hender y Abrumar
-    [2] = "batallacarga batallafuria carga berserkerlv grito sangre victoria deseo imprudencia ejecutar sanguinaria torbellino embate rendlv sobrepoder golpe atacar",
+    [2] = "batallacarga batallafuria carga berserkerlv grito sangre rabiaB victoria deseo imprudencia interceptar ejecutar sanguinaria torbellino embate rendlv sobrepoder truenolv hendidura golpe atacar",
   })
   A.perfiles.WARRIOR = { perfil, perfil, perfil }
   A.leveoRol.WARRIOR = { TANQUE = { rama = "Proteccion", spec = 3, talentos = { {12287,3}, {12298,5}, {50685,3}, {12797,2}, {29598,2}, {12301,2}, {12297,5}, {12809,1}, {12312,2}, {16538,5}, {29593,2}, {29787,3}, {29140,3}, {12311,2}, {20243,1}, {57499,1}, {47294,3}, {46951,3}, {46945,2}, {58872,2}, {46968,1}, {50720,1}, {12975,1}, {12299,2}, {12282,3}, {12286,2}, {12295,3}, {12285,2}, {16462,1}, {61216,3} } } }
@@ -113,8 +110,14 @@ do
   F.buff("reyes", 20217, "Bendicion de reyes", nil, { unidad = "player" })
   F.golpe("juicio", 20271, "Juicio")
   F.golpe("cruzado", 35395, "Golpe del cruzado")
-  h("tormenta", 53385, "Tormenta divina", function() return F.mele() end)
-  h("consagracion", 26573, "Consagracion", function() return F.mele() and A.mana() > 0.4 end)
+  h("tormenta", 53385, "Tormenta divina (pegado al enemigo)", function() return F.pegado() end)
+  h("consagracion", 26573, "Consagracion (pegado al enemigo)", function() return F.pegado() and A.mana() > 0.4 end)
+  F.golpe("sabiduria", 53408, "Sentencia de sabiduria con poco mana", function() return A.mana() < 0.5 end)
+  h("suplica", 54428, "Suplica divina bajo 60% de mana", function(r)
+    return P.pelea() and A.mana() < 0.6 and not P.tengo(r.h) end, { unidad = "player" })
+  h("manos", 633, "Imposicion de manos propia bajo 15%", function()
+    return P.pelea() and P.vida("player") < 0.15 end, { libre = true, unidad = "player" })
+  F.golpe("martilloLv", 853, "Martillo de justicia al que lanza", function() return P.casteando() end)
   F.golpe("exorcismo", 879, "Exorcismo (con su proc)", function() return P.tengo(N(59578)) end)
   F.golpe("ira", 24275, "Martillo de ira bajo 20%", function() return P.vida("target") < 0.2 end)
   h("furiav", 31884, "Ira vengadora (cooldowns)", function() return P.fuerte() and F.mele() end)
@@ -122,7 +125,7 @@ do
   F.golpe("escudorect", 53600, "Escudo de rectitud")
   h("escudosag", 20925, "Escudo sagrado", function(r) return F.mele() and not P.tengo(r.h) end)
   F.golpe("vengador", 31935, "Escudo del vengador")
-  h("honrado", 53595, "Martillo del honrado", function() return F.mele() end)
+  F.golpe("honrado", 53595, "Martillo del honrado")
   F.ataque()
   h("divino", 642, "Escudo divino bajo 20%", function() return P.vida("player") < 0.2 and P.pelea() end, { libre = true, unidad = "player" })
 
@@ -133,8 +136,8 @@ do
             "auraret poderio venganza comando rectitud furiav martillo juicio ira tormenta cruzado exorcismo divino atacar" },
   }
   local perfil = F.perfil(MODOS, {
-    DPS = "curarme curarmeb auraret auradevb poderio venganza comando rectitud juicio cruzado tormenta exorcismo consagracion ira atacar",
-    TANQUE = "auradev furia reyes venganza comando rectitud juicio escudosag escudorect vengador honrado consagracion ira atacar",
+    DPS = "manos curarme curarmeb auraret auradevb poderio venganza comando rectitud suplica furiav martilloLv sabiduria juicio cruzado tormenta exorcismo consagracion ira atacar",
+    TANQUE = "manos auradev furia reyes venganza comando rectitud suplica martilloLv sabiduria juicio escudosag escudorect vengador honrado consagracion ira atacar",
   })
 
   local debs = { Magic = true, Poison = true, Disease = true }
@@ -153,7 +156,7 @@ do
     { id = fid, texto = "Sello de venganza o corrupcion", buff = true, libre = true },
     { id = 20271, texto = "Juicio" },
     { id = 24275, texto = "Martillo de ira bajo 20%", si = function() return P.vida("target") < 0.2 end },
-    { id = 26573, texto = "Consagracion", sinRango = true, si = function() return F.mele() and A.mana() > 0.4 end },
+    { id = 26573, texto = "Consagracion (pegado al enemigo)", sinRango = true, si = function() return F.pegado() and A.mana() > 0.4 end },
     { id = 6603, texto = "Atacar con el arma", simple = true, sinRango = true, macro = "/startattack",
       si = function(h) return F.mele() and not IsCurrentSpell(h) end },
   } }
@@ -193,7 +196,9 @@ do
   h("evasion", 5277, "Evasion bajo 35%", function() return P.vida("player") < 0.35 and P.pelea() end, { libre = true })
   h("sprint", 2983, "Sprint hacia jugadores", function() return P.pelea() and P.pj() and not F.cerca() end, { libre = true })
   h("paso", 36554, "Paso de las sombras", function(r) return P.pelea() and P.pj() and not F.cerca() and P.rango(r) end)
-  h("flurry", 13877, "Rafaga de cuchillas (cooldowns)", function() return P.fuerte() and F.mele() end)
+  h("flurry", 13877, "Rafaga de cuchillas (cooldowns o 2+ enemigos)", function()
+    return F.mele() and (P.fuerte() or A.cuantosMele() >= 2) end)
+  F.golpe("riposte", 14251, "Riposte (tras parar)")
   h("adrenalina", 13750, "Estimular adrenalina (cooldowns)", function() return P.fuerte() and F.mele() end)
   F.ataque()
   -- Venenos (nivel 20): instantaneo en la derecha, mortal en la izquierda; se usan de las bolsas
@@ -226,7 +231,7 @@ do
             "venenoa venenob evasion patada gouge rinon paso adrenalina tajar eviscerar siniestro sprint atacar",
             "venenoa venenob evasion patada gouge rinon paso tajar eviscerar hemorragia punalada sprint atacar" },
   }
-  local perfil = F.perfil(MODOS, "venenoa venenob evasion patada tajar eviscerar siniestro atacar")
+  local perfil = F.perfil(MODOS, "venenoa venenob evasion patada flurry adrenalina matanza tajar eviscerar riposte siniestro atacar")
   A.perfiles.ROGUE = { perfil, perfil, perfil }
   A.leveo.ROGUE = { rama = "Combate", spec = 2, talentos = { {13732,2}, {13715,5}, {13705,5}, {14165,2}, {13706,1}, {13712,3}, {13706,4}, {18427,5}, {13877,1}, {13960,5}, {30919,2}, {31124,2}, {13750,1}, {31122,3}, {35541,5}, {32601,1}, {51682,2}, {51685,5}, {51690,1}, {14138,5}, {14156,3}, {14144,2}, {14128,5}, {13733,1} } }
 end
@@ -250,7 +255,12 @@ do
   F.golpe("golpescarcha", 49143, "Golpe de escarcha (poder runico)", function() return rp() >= 40 end)
   F.golpe("aullido", 49184, "Aullido helado (con Rima)", function() return P.tengo(N(59052)) end)
   F.golpe("espiral", 47541, "Espiral de muerte (poder runico)", function() return rp() >= 60 end)
-  h("hervor", 48721, "Hervor de sangre", function() return F.mele() end)
+  h("hervor", 48721, "Hervor de sangre (pegado al enemigo)", function() return F.pegado() end)
+  local function enfermo() return P.mio(N(55095)) and P.mio(N(55078)) end
+  F.golpe("pestilencia", 50842, "Pestilencia con 2+ enemigos y las dos enfermedades", function()
+    return enfermo() and A.cuantosMele() >= 2 end)
+  h("hervorLv", 48721, "Hervor de sangre con 2+ enemigos encima", function()
+    return F.pegado() and A.cuantosMele() >= 2 and enfermo() end)
   F.golpe("runico", 56815, "Golpe runico")
   h("huesos", 49222, "Escudo de huesos", function(r) return P.pelea() and not P.tengo(r.h) end, { libre = true })
   h("vampirica", 55233, "Sangre vampirica bajo 45%", function() return P.vida("player") < 0.45 and P.pelea() end, { libre = true })
@@ -271,7 +281,7 @@ do
             "hielo cuerno agarre cadenas mindfreeze estrangular toque plaga aniquilar aullido golpescarcha espiral fortaleza atacar",
             "profano cuerno agarre cadenas mindfreeze estrangular toque plaga azote golpesangre espiral fortaleza atacar" },
   }
-  local perfil = F.perfil(MODOS, "hielo cuerno agarre toque plaga aniquilar aullido golpescarcha golpesangre espiral fortaleza atacar", "agarre")
+  local perfil = F.perfil(MODOS, "hielo cuerno fortaleza vampirica agarre mindfreeze toque plaga pestilencia hervorLv muerte aniquilar aullido runico golpescarcha golpesangre espiral atacar", "agarre mindfreeze pestilencia")
   A.perfiles.DEATHKNIGHT = { perfil, perfil, perfil }
   A.leveo.DEATHKNIGHT = { rama = "Escarcha", spec = 2, talentos = { {49175,3}, {49455,2}, {49140,5}, {50880,5}, {51468,3}, {51123,5}, {49149,2}, {49226,3}, {49024,2}, {49188,3}, {55610,1}, {49796,1}, {49471,3}, {54639,3}, {51271,1}, {49143,1}, {65661,3}, {49202,5}, {49184,1}, {48997,3}, {48979,2}, {48978,5}, {55107,2}, {49004,3}, {48987,4} } }
 end

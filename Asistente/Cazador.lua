@@ -71,6 +71,16 @@ h("guepardo", 5118, "Aspecto del guepardo fuera de combate", function(r)
 h("sanar", 136, "Sanar mascota bajo 50%", function(r)
   return UnitExists("pet") and not UnitIsDead("pet") and vida("pet") < 0.5
     and not UnitBuff("pet", r.h) and IsSpellInRange(r.h, "pet") == 1 end, { unidad = "pet", libre = true })
+-- Mascota que no esta: un solo boton prueba "Llamar a mascota" y, si esta muerta (falla sin
+-- tiempo global), "Revivir mascota". Solo fuera de combate, quieto y si tienes una domesticada.
+local function tieneMascota()
+  if not GetStablePetInfo then return true end
+  local ok, icono = pcall(GetStablePetInfo, 0)
+  return not ok or icono ~= nil
+end
+h("mascota", 883, "Llamar o revivir a la mascota (fuera de combate)", function()
+  return not UnitExists("pet") and not UnitAffectingCombat("player") and GetUnitSpeed("player") == 0
+    and tieneMascota() end, { libre = true })
 h("auto", 75, "Disparo automatico y mascota", function(r)
   return not IsAutoRepeatSpell(r.h) and enRango(r.h) end)
 -- Jefe: clasificacion "worldboss" o nivel "??" (calavera, como los jefes de mazmorra)
@@ -118,12 +128,13 @@ h("mangosta", 1495, "A melee: Mordedura de mangosta", function(r) return enRango
 h("raptor", 2973, "A melee: Golpe de raptor", function(r) return enRango(r.h) and not IsCurrentSpell(r.h) end)
 
 CAT.atacar.macro = "/petattack\n/startattack"
+CAT.mascota.macro = "/cast " .. (CAT.mascota.h or "") .. (N(982) and ("\n/cast " .. N(982)) or "")
 CAT.auto.macro = "/petattack\n/cast !" .. CAT.auto.h
 A.sinBloqueo[CAT.firme.h or ""] = true
 
 local BASE = "halcon dracohalcon mono vibora sanar auto "
 -- Leveo: guepardo delante y la marca antes del disparo automatico
-local LEVEO = "guepardo halcon dracohalcon mono vibora sanar marca auto desvio mortal matar serpiente intimidar colera rapido certero multi arcano firme atacar mangosta raptor"
+local LEVEO = "mascota guepardo halcon dracohalcon mono vibora sanar marca auto mortal matar serpiente intimidar colera rapido certero multi arcano firme atacar mangosta raptor"
 local MODOS = {
   PVE = {
     BASE .. "marca colera rapido mortal matar serpiente multi arcano firme atacar mangosta raptor",

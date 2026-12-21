@@ -39,10 +39,13 @@ do
   cast(F, "abrirmb", 8092, "Explosion mental para abrir", function() return not UnitAffectingCombat("target") end)
   cast(F, "abrir", 585, "Punicion para abrir (enemigo aun sin pelear)", function() return not UnitAffectingCombat("target") end)
   F.golpe("silencio", 15487, "Silencio al que lanza", function() return P.casteando() end)
-  h("grito", 8122, "Grito psiquico si te rodean", function() return P.pelea() and P.pj() and CheckInteractDistance("target", 3) == 1 end)
+  h("grito", 8122, "Grito psiquico si te rodean", function() return P.pelea() and P.pj() and A.aMele() end)
   h("dispersion", 47585, "Dispersion con poco mana o vida", function()
     return P.pelea() and (A.mana() < 0.2 or P.vida("player") < 0.3) end, { libre = true })
   h("sombraente", 34433, "Ente de las sombras (cooldowns)", function(r) return P.fuerte() and P.rango({ h = N(589) }) end)
+  h("sombraLv", 34433, "Ente de las sombras bajo 50% de mana", function()
+    return P.pelea() and A.mana() < 0.5 and P.rango({ h = N(589) }) end)
+  F.buff("abrazo", 15286, "Abrazo vampirico")
   varita(F)
   F.detener()
   local function sinSombra() return not P.tengo(N(15473)) end
@@ -50,10 +53,11 @@ do
   F.curarme("curarmeb", 2050, "Sanacion inferior propia bajo 35% (niveles bajos)", 0.35,
     function() return sinSombra() and not sabe(N(2061)) end, { casteo = true })
   local MODOS = {
-    PVE = { "", "", "detener sombra fuego entereza escudo dolor toque plaga explosion muerte dispersion sombraente tortura castigo varita" },
-    PVP = { "", "", "detener sombra fuego entereza escudo silencio grito dolor toque plaga explosion muerte dispersion tortura castigo varita" },
+    PVE = { "", "", "detener sombra fuego entereza abrazo escudo dolor toque plaga explosion muerte dispersion sombraente tortura castigo varita" },
+    PVP = { "", "", "detener sombra fuego entereza abrazo escudo silencio grito dolor toque plaga explosion muerte dispersion tortura castigo varita" },
   }
-  local perfil = F.perfil(MODOS, "detener fuego entereza escudo curarme curarmeb abrirmb abrir dolor toque plaga explosion muerte tortura castigo varita")
+  -- Forma de las sombras (nivel 40) despues de la cura propia: con ella ya no se lanza la cura
+  local perfil = F.perfil(MODOS, "detener curarme curarmeb sombra fuego entereza abrazo escudo dispersion abrirmb abrir silencio dolor toque plaga explosion muerte sombraLv tortura castigo varita")
   A.perfiles.PRIEST[3] = perfil
   A.leveo.PRIEST = { rama = "Sombra", spec = 3, talentos = { {15336,3}, {15307,2}, {15328,3}, {15309,2}, {58381,1}, {15310,1}, {15317,2}, {15273,1}, {15332,3}, {17323,2}, {15286,1}, {27840,2}, {15313,2}, {63627,3}, {33371,2}, {15473,1}, {15316,2}, {15338,2}, {33193,3}, {47570,2}, {34914,1}, {47582,3}, {64044,1}, {51167,5}, {47585,1}, {52803,5}, {14771,3}, {14767,2}, {14777,3}, {15448,2}, {15487,1}, {33224,4} } }
 end
@@ -79,15 +83,25 @@ do
   F.ataque()
   -- Enemigo encima (unos 10 m): ahi no se para el autoataque, porque sin mana (o si te alcanza)
   -- el chaman tiene que pegar con el arma. De lejos solo se para si puede lanzar la Descarga.
-  local function encima() return P.obj() and CheckInteractDistance("target", 3) and true or false end
+  local function encima() return P.obj() and A.aMele({ 17364, 60103 }) end
   F.detener(function() return IsUsableSpell(N(403)) and not encima() end)
   -- Mejora: la descarga solo de lejos o con 5 cargas de Arma vorágine
   cast(F, "rayoM", 403, "Descarga de relampago (de lejos o con 5 Vorágine)", function()
     return not F.cerca() or P.stacks(N(53817)) >= 5 end)
-  -- Totem abrasador (nivel 10) en cuanto empieza la pelea, si no hay totem de fuego
-  F.h("abrasador", 3599, "Totem abrasador", function()
+  -- Totem abrasador (nivel 10) en cuanto empieza la pelea, si no hay totem de fuego. Se pone a
+  -- tus pies y solo alcanza 20 m: el enemigo tiene que estar al alcance del Choque (20 m),
+  -- no de la Descarga (30 m), o el totem se queda sin poder atacar.
+  local function a20()
+    for _, id in ipairs({ 8042, 8050 }) do
+      local n = N(id)
+      local r = n and sabe(n) and IsSpellInRange(n, "target")
+      if r == 0 or r == 1 then return r == 1 end
+    end
+    return CheckInteractDistance("target", 4) and true or false
+  end
+  F.h("abrasador", 3599, "Totem abrasador (enemigo a 20 m)", function()
     local hay = GetTotemInfo and GetTotemInfo(1)
-    return P.pelea() and not hay and IsSpellInRange(N(403), "target") == 1 end, { libre = true })
+    return P.pelea() and not hay and a20() end, { libre = true })
   F.curarme("curarme", 331, "Ola de curacion propia bajo 35%", 0.35, nil, { casteo = true })
   -- Encantamientos de arma: Muerdepiedras (nivel 1), Lengua de fuego (10), Viento furioso (30)
   local ARMA = { [8017] = "Arma muerdepiedras", [8024] = "Arma lengua de fuego", [8232] = "Arma viento furioso" }
@@ -102,7 +116,7 @@ do
             armaMej .. " escudoray cortar flameo espiritu rabia tormenta terrestre lavalash rayoM atacar",
             "" },
   }
-  local perfil = F.perfil(MODOS, "curarme detener " .. armaMej .. " escudoray abrasador flameo tormenta lavalash terrestre rayoM atacar", "curarme")
+  local perfil = F.perfil(MODOS, "curarme detener " .. armaMej .. " escudoray abrasador cortar rabia espiritu flameo tormenta lavalash terrestre rayoM atacar", "curarme cortar")
 
   -- Sanador: Vida terrestre (nivel 30, lo da el entrenador), si no Lengua de fuego o Muerdepiedras
   local armaSana = { 51730, 8024, 8017 }
@@ -134,7 +148,7 @@ do
     { id = 8050, texto = "Choque de llamas", dot = true, mana = true },
     { id = 8042, texto = "Choque de tierra", mana = true },
     { id = 403, texto = "Descarga de relampago", casteo = true, mana = true },
-    A.atacarSanador(function() return P.obj() and CheckInteractDistance("target", 3) and true or false end),
+    A.atacarSanador(function() return P.obj() and A.aMele() end),
   } }
   A.perfiles.SHAMAN = { perfil, perfil, sana }
   A.leveoRol.SHAMAN = { SANADOR = { rama = "Restauracion", spec = 3, talentos = { {16182,5}, {16179,5}, {16176,3}, {16180,3}, {16194,5}, {16187,3}, {29206,3}, {16188,1}, {30864,3}, {16178,5}, {16190,1}, {51886,1}, {30872,2}, {30867,3}, {974,1}, {51560,2}, {51556,3}, {51562,5}, {61295,1}, {29187,3}, {55198,1}, {16184,2}, {17485,5}, {16261,3}, {16255,2} } } }
@@ -165,8 +179,15 @@ do
   F.golpe("lanza", 30455, "Lanza de hielo (con Dedos de escarcha)", function() return P.tengo(N(44544)) end)
   F.golpe("congelar", 44572, "Congelacion profunda", function() return P.tengo(N(44544)) end)
   F.golpe("contra", 2139, "Contrahechizo al que lanza", function() return P.casteando() end)
-  h("nova", 122, "Nova de escarcha si te alcanzan", function() return P.pelea() and CheckInteractDistance("target", 3) == 1 end)
-  h("cono", 120, "Cono de frio si te alcanzan", function() return P.pelea() and CheckInteractDistance("target", 3) == 1 end)
+  -- Enemigo congelado (Nova de escarcha o Congelacion del elemental): la Lanza de hielo hace triple dano
+  local function congelado() return UnitDebuff("target", N(122) or "") or UnitDebuff("target", N(33395) or "") end
+  h("nova", 122, "Nova de escarcha si te alcanzan", function()
+    return P.pelea() and CheckInteractDistance("target", 3) and not congelado() end)
+  h("cono", 120, "Cono de frio si te alcanzan", function() return P.pelea() and CheckInteractDistance("target", 3) end)
+  F.golpe("lanzaC", 30455, "Lanza de hielo al enemigo congelado", function() return congelado() end)
+  h("barrerah", 11426, "Barrera de hielo en pelea", function(r) return P.pelea() and not P.tengo(r.h) end, { libre = true })
+  h("elemental", 31687, "Invocar elemental de agua", function()
+    return P.pelea() and (not UnitExists("pet") or UnitIsDead("pet")) end, { libre = true })
   h("venas", 12472, "Venas heladas (cooldowns)", function() return P.fuerte() end, { libre = false })
   h("poder", 12042, "Poder arcano (cooldowns)", function() return P.fuerte() end)
   h("combustion", 11129, "Combustion (cooldowns)", function() return P.fuerte() end)
@@ -180,12 +201,12 @@ do
   local MODOS = {
     PVE = { BASE .. "poder imagen bomba arcano misiles barrera varita",
             BASE .. "combustion imagen bomba piro bola scorch varita",
-            BASE .. "venas imagen congelar lanza rayoescarcha varita" },
+            BASE .. "elemental venas imagen congelar lanza rayoescarcha varita" },
     PVP = { BASE .. "nova poder arcano misiles barrera varita",
             BASE .. "nova combustion bomba piro explosion bola varita",
             BASE .. "nova cono venas congelar lanza rayoescarcha varita" },
   }
-  local perfil = F.perfil(MODOS, BASE .. "lanza remate rayoescarcha bola varita", "remate")
+  local perfil = F.perfil(MODOS, BASE .. "barrerah elemental venas nova lanzaC lanza congelar remate rayoescarcha bola varita", "remate")
   A.perfiles.MAGE = { perfil, perfil, perfil }
   A.leveo.MAGE = { rama = "Escarcha", spec = 3, talentos = { {11070,5}, {11207,3}, {29438,2}, {11151,3}, {12472,1}, {11071,1}, {11170,3}, {11160,3}, {11958,1}, {31667,3}, {11180,3}, {55091,2}, {11426,1}, {31674,5}, {31682,2}, {44543,2}, {31687,1}, {44546,3}, {44557,1}, {44566,5}, {44572,1}, {11222,3}, {11237,2}, {11213,5}, {11242,3}, {11210,2}, {18462,3}, {29447,2} } }
 end
@@ -218,6 +239,7 @@ do
   cast(F, "alma", 6353, "Fuego de alma", function() return P.vida("target") < 0.35 end)
   cast(F, "drenaralma", 1120, "Drenar alma bajo 25%", function() return P.vida("target") < 0.25 end, {})
   F.golpe("espiral", 6789, "Espiral de muerte bajo 40%", function() return P.vida("player") < 0.4 end)
+  cast(F, "drenarvida", 689, "Drenar vida bajo 50%", function() return P.vida("player") < 0.5 end)
   F.golpe("miedo", 5782, "Miedo al jugador cercano", function() return P.pj() and CheckInteractDistance("target", 3) == 1 end)
   h("metamorfosis", 47241, "Metamorfosis (cooldowns)", function() return P.fuerte() end, { libre = false })
   h("empoderar", 47193, "Empoderamiento demoniaco", function() return P.pelea() and UnitExists("pet") end)
@@ -233,7 +255,7 @@ do
             BASE .. "espiral miedo metamorfosis empoderar lenguas corrupcion inmolar sombra varita",
             BASE .. "espiral miedo lenguas corrupcion inmolar conflagrar caos incinerar varita" },
   }
-  local perfil = F.perfil(MODOS, BASE .. "corrupcion agonia inmolar sombra drenaralma varita")
+  local perfil = F.perfil(MODOS, BASE .. "espiral drenarvida corrupcion agonia inestable haunt inmolar drenaralma sombra varita")
   A.perfiles.WARLOCK = { perfil, perfil, perfil }
   A.leveo.WARLOCK = { rama = "Afliccion", spec = 1, talentos = { {17810,5}, {18827,2}, {18174,3}, {18182,2}, {17804,2}, {18213,1}, {18288,1}, {17783,3}, {18094,2}, {32381,3}, {63108,1}, {32385,5}, {18271,5}, {30060,5}, {32477,3}, {47198,3}, {30108,1}, {58435,1}, {47201,5}, {48181,1}, {18694,3}, {18697,3}, {18731,3}, {47230,1}, {19028,1}, {47230,1}, {30143,3}, {18218,2} } }
 end
@@ -250,6 +272,7 @@ do
   local function o(extra) return function(r) return oso() and P.rango(r) and (not extra or extra(r)) end end
 
   F.buff("marca", 1126, "Marca de lo salvaje", nil, { unidad = "player" })
+  F.buff("espinas", 467, "Espinas (fuera de las formas)", function() return not enFeral() end, { unidad = "player" })
   F.forma("lechuza", 24858, "Forma de lechuza lunar")
   F.forma("gatoF", 768, "Forma felina", function() return not enFeral() end)
   F.forma("osoF", 5487, "Forma de oso", function() return not enFeral() and not sabe(N(9634)) end)
@@ -270,14 +293,24 @@ do
   h("rastrillo", 1822, "Rastrillar", g(function(r) return not P.mio(r.h) and P.puntos() < 5 end))
   h("garra", 1082, "Garra", g(function() return P.puntos() < 5 and not sabe(N(33876)) end))
   h("rajar", 1079, "Desgarrar con 5 puntos", g(function(r) return P.puntos() >= 5 and not P.mio(r.h) end))
+  -- Al levear el Desgarrar solo merece la pena contra enemigos duros (los normales mueren antes)
+  h("rajarLv", 1079, "Desgarrar con 5 puntos (enemigo duro)", g(function(r)
+    return P.puntos() >= 5 and P.fuerte() and not P.mio(r.h) end))
   h("mordisco", 22568, "Mordisco feroz con 5 puntos (o 2+ si muere)", g(function()
     return P.puntos() >= 5 or (P.puntos() >= 2 and P.vida("target") < 0.3) end))
   h("lisiar", 49802, "Mutilar al jugador", g(function() return P.pj() and P.puntos() >= 4 end))
   -- Oso
   h("mangleO", 33878, "Triturar (oso)", o())
   h("lacerar", 33745, "Lacerar", o())
-  h("rugidoO", 99, "Rugido desmoralizador", o(function(r) return not P.mio(r.h) end))
-  h("barrido", 779, "Vapuleo", o())
+  -- Rugido y Vapuleo salen de ti (sin objetivo): no se puede mirar su alcance, hay que estar pegado
+  h("rugidoO", 99, "Rugido desmoralizador (pegado al enemigo)", function(r)
+    return oso() and F.pegado() and not P.mio(r.h) end)
+  h("barrido", 779, "Vapuleo con 2+ enemigos (pegado)", function()
+    return oso() and F.pegado() and A.cuantosMele() >= 2 end)
+  h("enfurecer", 5229, "Enfurecer si falta ira", function()
+    return oso() and P.pelea() and UnitPower("player", 1) < 20 end, { libre = true })
+  h("cargaO", 16979, "Carga feral (oso) a distancia", o(function() return P.pelea() and not F.cerca() end))
+  h("fff", 16857, "Fuego feerico (feral)", function(r) return enFeral() and P.rango(r) and not P.mio(r.h) end)
   h("maul", 6807, "Vapulear", o(function() return UnitPower("player", 1) >= 30 end))
   h("gruni", 6795, "Gruñido", function(r) return oso() and P.rango(r) and UnitExists("targettarget")
     and not UnitIsUnit("targettarget", "player") end)
@@ -309,8 +342,8 @@ do
             "" },
   }
   local perfil = F.perfil(MODOS, {
-    DPS = "rejuv toquec " .. BASE .. "detener lunaD iraD gatoF furia rugido mordisco rastrillo mangle garra atacar",
-    TANQUE = "rejuv toquec " .. BASE .. "detener osoT osoTT cortezaO regeneracion gruni mangleO lacerar rugidoO barrido maul lunaT iraT atacar",
+    DPS = "rejuv toquec " .. BASE .. "espinas detener lunaD iraD gatoF cortezaO fff furia berserk rugido rajarLv mordisco rastrillo mangle garra atacar",
+    TANQUE = "rejuv toquec " .. BASE .. "espinas detener osoT osoTT cortezaO regeneracion enfurecer cargaO gruni fff mangleO barrido rugidoO lacerar maul lunaT iraT atacar",
   }, "rejuv toquec")
 
   local sana = A.sanadores{ acciones = {

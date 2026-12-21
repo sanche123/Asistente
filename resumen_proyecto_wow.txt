@@ -1,5 +1,5 @@
 PROYECTO "ASISTENTE" - WoW 3.3.5a de Last Havens (https://lasthavens.com)
-Los administradores dieron permiso para automatizar. Actualizado: 19-dic-2026 (version 1.0.3).
+Los administradores dieron permiso para automatizar. Actualizado: 20-dic-2026 (version 1.0.4).
 Repositorio publico: https://github.com/sanche123/Asistente
 Descarga directa (siempre la ultima): https://github.com/sanche123/Asistente/releases/latest/download/Asistente.exe
 
@@ -42,6 +42,7 @@ VERSIONES
 1.0.3 (19-dic) se quita el diagnostico (consola, diagnostico.png, linea "Pide:" de la caza y
       avisos del lanzador). Se quedan: ruta tolerante, version en el chat al entrar y en /asis,
       y el recordatorio del clic derecho en Leveo.
+1.0.4 (20-dic) distancias corregidas y habilidades nuevas (ver PELEA y POR CLASE).
 
 ==================================================================================================
 ARCHIVOS DEL ADDON
@@ -93,6 +94,14 @@ PELEA
   de ti" no bloquean hechizos. Cuerpo a cuerpo: alcance real con varios golpes por clase.
 - Bajo la reserva de mana, sacerdote/mago/brujo con varita usan la varita.
 - Hibridos se curan solos (bajo 35%).
+- DISTANCIA A MELEE (Motor: A.aMele, F.mele, F.pegado): primer golpe cuerpo a cuerpo de la clase;
+  si no sabe ninguno, el alcance de "Atacar"; solo si el cliente no contesta, la distancia de duelo
+  (~10 m; antes se iba directo a ella: paladin/chaman de nivel bajo y sanadores tiraban cosas a 9 m).
+  F.pegado (para lo que sale de ti: Atronar, Torbellino, Grito desmoralizador, Ola de choque,
+  Consagracion, Tormenta divina, Hervor de sangre, Vapuleo y Rugido del oso) = a melee ahora mismo,
+  sin "Estas demasiado lejos" reciente y dentro de la distancia de duelo (salvo jefes).
+- A.cuantosMele(): enemigos distintos que te pegaron CUERPO A CUERPO (golpes blancos) en 4 s. Antes
+  el guerrero contaba tambien hechizos y disparos: un lanzador a 30 m sumaba para el Atronar.
 
 ==================================================================================================
 POR CLASE
@@ -107,11 +116,36 @@ CHAMAN (todos los modos)
   Restauracion (Leveo) golpean con el arma si no pueden lanzar nada. Arma (Muerdepiedras /
   Lengua de fuego / Viento furioso; Vida terrestre el sanador) y Totem abrasador.
 GUERRERO (Leveo)
-  Armas: Hender solo con el enemigo >30%; Atronar solo con 2+ enemigos pegandote (4 s).
+  Armas: Hender solo con el enemigo >30%; Atronar pegado al enemigo y con 2+ enemigos pegandote
+  cuerpo a cuerpo (4 s). Nuevas: Hendidura con 2+ (en vez de Golpe heroico, nunca los dos en cola),
+  Golpes de barrido con 2+, Filotormenta con 3+ o cooldowns.
   Furia (lista propia): Postura de batalla para cargar y luego rabiosa; antes del 30 (sin
-  rabiosa) se queda en batalla con Hender y Abrumar.
-  Proteccion: Postura de batalla para cargar y luego defensiva.
+  rabiosa) se queda en batalla con Hender, Abrumar y Atronar (2+). Nuevas: Rabia rabiosa (ira <30),
+  Interceptar a distancia en pelea, Hendidura.
+  Proteccion: Postura de batalla para cargar y luego defensiva. Nuevas: Ola de choque, Golpe
+  conmocionador, Hendidura. Atronar del tanque: pegado al enemigo (sin contar enemigos).
   "Carga lista" = fuera de combate, enemigo aprobado a 8-25 m, sin enfriamiento. Ejecutar primero.
+PALADIN (Leveo, nuevas): Imposicion de manos propia <15%, Suplica divina <60% mana, Martillo de
+  justicia al que lanza, Sentencia de sabiduria con mana <50%, Ira vengadora (cooldowns).
+  Martillo del honrado mira su alcance propio.
+PICARO (Leveo, nuevas): Rafaga de cuchillas (cooldowns o 2+), Estimular adrenalina y Racha asesina
+  (cooldowns), Riposte.
+DK (Leveo Escarcha, nuevas): Congelar mente, Pestilencia y Hervor de sangre (2+ y las dos
+  enfermedades), Golpe de muerte <75%, Golpe runico, Sangre vampirica.
+CAZADOR (Leveo Bestias): boton "mascota" = /cast Llamar a mascota + /cast Revivir mascota (si esta
+  muerta la primera falla sin tiempo global). Fuera de combate, quieto y con mascota domesticada
+  (GetStablePetInfo(0)). Se quito Redireccion de esa lista para no pasar de 22.
+SACERDOTE Sombra (Leveo, nuevas): Forma de las sombras (faltaba), Abrazo vampirico (todos los modos),
+  Dispersion, Silencio, Ente de las sombras con mana <50%.
+CHAMAN: Totem abrasador solo con el enemigo a 20 m (Choque de tierra/llamas), no a 30 (Descarga).
+  Mejora (Leveo, nuevas): Cizalla de viento, Rabia chamanica, Espiritus feroces.
+MAGO Escarcha (Leveo, nuevas): Barrera de hielo, Elemental de agua, Venas heladas, Nova de escarcha
+  si te alcanzan, Lanza de hielo al congelado (Nova o Congelacion).
+BRUJO Afliccion (Leveo, nuevas): Espiral de muerte <40%, Drenar vida <50%, Afliccion inestable,
+  Atormentar; Descarga de las sombras despues de Drenar alma.
+DRUIDA: Vapuleo (2+) y Rugido desmoralizador nunca se lanzaban (sin objetivo, su alcance no se puede
+  mirar): ahora pegado al enemigo. Nuevas: Espinas, Fuego feerico (feral), Berserker, Piel de
+  corteza, Desgarrar solo contra enemigos duros (gato); Enfurecer y Carga feral (oso).
 OTROS
   Picaro: venenos de las bolsas. Druida: Oso temible desde el 40. Brujo: Piel de demonio antes
   del 20. Leveo: sacerdote abre con Explosion mental (o Punicion); mago remata con Explosion de
@@ -175,6 +209,7 @@ ESTADO DE LAS PRUEBAS
 Probado en el juego: cazador, sacerdote, chaman, teclas; caza de mision (selecciona, ataca, gira
 y no despoja con atacantes) - Esteffan; Asistente.exe (v1.0.2) en otro equipo
 con guerrero - el administrador (19-dic).
-Solo con API simulada: patrulla en circulo, asistir al foco, guerrero de Leveo nuevo, guepardo y
+Solo con API simulada (1.0.4: carga, listas y teclas de todas las ramas y modos; escenas de
+distancia de Atronar, Consagracion, Totem abrasador, Vapuleo, Hendidura y mascota): patrulla en circulo, asistir al foco, guerrero de Leveo nuevo, guepardo y
 mono/marca del cazador, ramas de leveo, venenos, foco de sanadores, Oso temible, varita, minimapa,
 talentos automaticos, raciales y las demas clases.
