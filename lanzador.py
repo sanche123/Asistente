@@ -214,22 +214,52 @@ def autoactualizar():
     temporal = exe + ".nuevo"
     try:
         descargar(url, cfg.get("token"), temporal)
-        # Windows deja renombrar un .exe en uso, pero no sobrescribirlo
-        os.replace(exe, viejo)
-        os.replace(temporal, exe)
     except Exception as e:
-        print(f"No se pudo actualizar ({e}). Sigo con la version {VERSION}.")
+        print(f"No se pudo descargar la actualizacion ({e}). Sigo con la version {VERSION}.")
         try:
-            if not os.path.exists(exe) and os.path.exists(viejo):
-                os.replace(viejo, exe)
             os.remove(temporal)
         except OSError:
             pass
         return
-    print(f"Actualizado a la version {nueva}. Reiniciando...")
+    # El .exe abierto esta bloqueado (PyInstaller lo mantiene abierto mientras corre): no se puede
+    # renombrar ni sobrescribir desde dentro. Lo cambia un .bat cuando este proceso se cierra.
+    try:
+        reemplazar_al_cerrar(exe, temporal)
+    except Exception as e:
+        print(f"No se pudo actualizar ({e}). Sigo con la version {VERSION}.")
+        return
+    print(f"Version {nueva} descargada. Se cierra y vuelve a abrir sola en unos segundos...")
     time.sleep(1)
-    subprocess.Popen([exe] + sys.argv[1:])
     sys.exit(0)
+
+
+def reemplazar_al_cerrar(exe, nuevo):
+    """Escribe y lanza un .bat que espera a que se cierre el .exe, lo cambia por el nuevo y lo abre.
+    Reintenta hasta 60 s (antivirus o el propio cierre pueden tardar); si no puede, deja el viejo."""
+    bat = os.path.join(os.path.dirname(exe), "actualizar_asistente.bat")
+    texto = f"""@echo off
+chcp 65001 >nul
+title Actualizando Asistente
+echo Actualizando Asistente, espera unos segundos...
+set /a n=0
+:espera
+timeout /t 1 /nobreak >nul
+move /y "{nuevo}" "{exe}" >nul 2>&1 && goto listo
+set /a n+=1
+if %n% lss 60 goto espera
+echo No se pudo reemplazar {os.path.basename(exe)}. Descargalo a mano de Releases.
+pause
+goto fin
+:listo
+start "" "{exe}"
+:fin
+del "%~f0"
+"""
+    with open(bat, "w", encoding="utf-8") as f:
+        f.write(texto)
+    # Ventana propia: se ve que esta actualizando y, si falla, el aviso (con pausa)
+    flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+    subprocess.Popen(["cmd", "/c", bat], cwd=os.path.dirname(exe), creationflags=flags, close_fds=True)
 
 
 # ------------------------------------------------------------------ inicio

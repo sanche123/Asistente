@@ -1,0 +1,12 @@
+# Lo crea GitHub al compilar
+config.json
+build/
+dist/
+*.spec
+__pycache__/
+
+# Ejecutable y restos de la autoactualizacion (no van al repo)
+*.exe
+*.exe.old
+*.exe.nuevo
+actualizar_asistente.bat
