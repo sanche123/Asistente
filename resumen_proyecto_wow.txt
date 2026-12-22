@@ -1,5 +1,5 @@
 PROYECTO "ASISTENTE" - WoW 3.3.5a de Last Havens (https://lasthavens.com)
-Los administradores dieron permiso para automatizar. Actualizado: 20-dic-2026 (version 1.0.4).
+Los administradores dieron permiso para automatizar. Actualizado: 21-dic-2026 (version 1.0.6).
 Repositorio publico: https://github.com/sanche123/Asistente
 Descarga directa (siempre la ultima): https://github.com/sanche123/Asistente/releases/latest/download/Asistente.exe
 
@@ -43,6 +43,8 @@ VERSIONES
       avisos del lanzador). Se quedan: ruta tolerante, version en el chat al entrar y en /asis,
       y el recordatorio del clic derecho en Leveo.
 1.0.4 (20-dic) distancias corregidas y habilidades nuevas (ver PELEA y POR CLASE).
+1.0.5 (20-dic) autoactualizacion: un .bat cambia el .exe cuando se cierra (antes WinError 5).
+1.0.6 (21-dic) cazador: Vibora fuera de combate, Fuego rapido a elites/jefes, Picadura de vibora.
 
 ==================================================================================================
 ARCHIVOS DEL ADDON
@@ -107,9 +109,14 @@ PELEA
 POR CLASE
 ==================================================================================================
 CAZADOR
-  Leveo: Guepardo fuera de combate (opcional); Halcon/Dracohalcon/Vibora solo en pelea; Mono solo
+  Leveo: Vibora FUERA de combate con mana <=50% y se queda hasta el 90% (el guepardo espera); en
+  pelea Vibora bajo 15%. Guepardo fuera de combate (opcional); Halcon/Dracohalcon solo en pelea; Mono solo
   si el enemigo esta a melee y te golpeo en los ultimos 4 s. Marca antes del disparo automatico,
   solo a elite con 95%+ de vida o jefe (worldboss o nivel ??), nunca a melee.
+  Fuego rapido: solo elite dorado (elite/rareelite) o jefe, a distancia (respeta "cooldowns").
+  Picadura de vibora (todas las ramas de leveo): tu mana <50% y el enemigo usa mana (y le queda);
+  va antes que la de serpiente y esta no la pisa. Halcon y Dracohalcon comparten tecla (solo se
+  crea el boton del que toca), para no pasar de 22.
   PVE/PVP: como antes (Mono con el enemigo a melee; Marca a distancia con mas de 50% de vida).
 CHAMAN (todos los modos)
   Con el enemigo a ~10 m o sin mana para la Descarga no para el autoataque; Elemental y

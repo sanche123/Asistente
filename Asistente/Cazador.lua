@@ -63,10 +63,19 @@ h("mono", 13163, "Aspecto del mono (leveo: si te golpean a melee)", function(r)
   local cuando = leveo() and necesitoMono() or (not leveo() and mele() and UnitAffectingCombat("player"))
   return cuando and propio(r) and not sabe(N(61846))
     and (not UnitBuff("player", N(34074)) or A.mana() > 0.6) end, { libre = true })
-h("vibora", 34074, "Aspecto de la vibora con poco mana", function(r)
-  return (not leveo() or combate()) and propio(r) and A.mana() < 0.15 end, { libre = true })
-h("guepardo", 5118, "Aspecto del guepardo fuera de combate", function(r)
-  return not combate() and not UnitAffectingCombat("pet") and propio(r)
+-- LEVEO fuera de combate: Vibora con el mana al 50% o menos y se queda hasta el 90%
+-- (asi no cambia de aspecto cada segundo con el guepardo). En pelea: bajo 15% como antes.
+local function viboraFuera()
+  if not leveo() or combate() then return false end
+  local m = A.mana()
+  return m <= 0.5 or (UnitBuff("player", N(34074) or "") and m < 0.9) and true or false
+end
+h("vibora", 34074, "Aspecto de la vibora (poco mana; leveo: fuera de combate al 50%)", function(r)
+  if not propio(r) then return false end
+  if viboraFuera() then return true end
+  return (not leveo() or combate()) and A.mana() < 0.15 end, { libre = true })
+h("guepardo", 5118, "Aspecto del guepardo fuera de combate (salvo vibora por mana)", function(r)
+  return not combate() and not UnitAffectingCombat("pet") and propio(r) and not viboraFuera()
     and not UnitBuff("player", N(13159) or "") end, { libre = true })
 h("sanar", 136, "Sanar mascota bajo 50%", function(r)
   return UnitExists("pet") and not UnitIsDead("pet") and vida("pet") < 0.5
@@ -102,7 +111,16 @@ h("desvio", 34477, "Redireccion a la mascota", function()
   return not mele() and UnitExists("pet") and not UnitIsDead("pet") and not UnitInParty("player") and not pj() end, { unidad = "pet" })
 h("mortal", 53351, "Disparo mortal (bajo 20%)", function(r) return vida("target") < 0.2 and enRango(r.h) end)
 h("matar", 34026, "Matar", function() return UnitExists("pet") and not UnitIsDead("pet") end)
+-- El enemigo usa mana (los guerreros y bestias no tienen)
+local function usaMana()
+  return UnitPowerType("target") == 0 and (UnitPowerMax("target", 0) or 0) > 0
+end
+-- Solo una picadura tuya por enemigo: la de vibora no se pisa con la de serpiente
+h("viperinaLv", 3034, "Picadura de vibora: tu mana bajo 50% y el enemigo usa mana", function(r)
+  return A.mana() < 0.5 and usaMana() and (UnitPower("target", 0) or 0) > 0
+    and enRango(r.h) and not mio(r.h) end)
 h("serpiente", 1978, "Picadura de serpiente", function(r)
+  if leveo() and mio(N(3034) or "") then return false end
   return A.hayMana() and vida("target") > 0.3 and enRango(r.h) and not mio(r.h) end)
 h("explosivo", 53301, "Disparo explosivo", function(r) return enRango(r.h) and not mio(r.h) end)
 h("negra", 3674, "Flecha negra", function(r) return A.hayMana() and enRango(r.h) and not mio(r.h) end)
@@ -117,7 +135,10 @@ h("silencio", 34490, "Silenciar si esta lanzando", function(r) return casteando(
 h("dispersar", 19503, "Dispersar a quien lanza hechizos", function(r) return pj() and casteando() and enRango(r.h) end)
 h("intimidar", 19577, "Intimidacion", function() return UnitExists("pet") and (casteando() or vida("player") < 0.5) end)
 h("colera", 19574, "Colera de las bestias (cooldowns)", function() return fuerte() and UnitExists("pet") end)
-h("rapido", 3045, "Fuego rapido (cooldowns)", function(r) return not mele() and fuerte() and propio(r) end)
+h("rapido", 3045, "Fuego rapido (leveo: elite dorado o jefe)", function(r)
+  if mele() or not propio(r) then return false end
+  if leveo() then return A.db.cds and (elite() or jefe()) end
+  return fuerte() end)
 h("conmocion", 5116, "Disparo de conmocion al jugador", function(r) return pj() and enRango(r.h) and not UnitDebuff("target", r.h) end)
 h("alas", 2974, "Cortar alas a melee", function(r) return pj() and enRango(r.h) and not UnitDebuff("target", r.h) end)
 h("viperina", 3034, "Picadura de vibora si usa mana", function(r)
@@ -134,7 +155,7 @@ A.sinBloqueo[CAT.firme.h or ""] = true
 
 local BASE = "halcon dracohalcon mono vibora sanar auto "
 -- Leveo: guepardo delante y la marca antes del disparo automatico
-local LEVEO = "mascota guepardo halcon dracohalcon mono vibora sanar marca auto mortal matar serpiente intimidar colera rapido certero multi arcano firme atacar mangosta raptor"
+local LEVEO = "mascota guepardo halcon dracohalcon mono vibora sanar marca auto mortal matar viperinaLv serpiente intimidar colera rapido certero multi arcano firme atacar mangosta raptor"
 local MODOS = {
   PVE = {
     BASE .. "marca colera rapido mortal matar serpiente multi arcano firme atacar mangosta raptor",
@@ -155,10 +176,13 @@ local function lista(s)
     -- Leveo con Bestias: su lista propia; con otra rama, la lista PVE de esa rama
     -- (las otras ramas: guepardo delante y la marca antes del disparo automatico)
     texto = (A.opcionLeveo().propia and s == 1) and LEVEO
-      or ("guepardo " .. MODOS.PVE[s]:gsub("sanar auto marca", "sanar marca auto"))
+      or ("guepardo " .. MODOS.PVE[s]:gsub("sanar auto marca", "sanar marca auto"):gsub("serpiente", "viperinaLv serpiente"))
   end
   for k in texto:gmatch("%a+") do
-    if k ~= "guepardo" or A.db.guepardo then table.insert(t, CAT[k]) end -- guepardo opcional
+    local dh = sabe(N(61846))
+    local sobra = (k == "guepardo" and not A.db.guepardo)  -- guepardo opcional
+      or (k == "halcon" and dh) or (k == "dracohalcon" and not dh) -- uno de los dos aspectos
+    if not sobra then table.insert(t, CAT[k]) end
   end
   return t
 end
