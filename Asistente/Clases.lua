@@ -94,8 +94,74 @@ function A.opcionesLeveo(clase)
   opciones[clase] = t
   return t
 end
--- Rama de leveo elegida (por nombre; si no hay, la del rol de antes o la DPS propia)
+-- Rama de leveo segun tus talentos: la pestana con mas puntos; si esa pestana tiene varias
+-- ramas (druida: Feral gato y oso) la que mas se parece a los talentos puestos. Sin puntos
+-- (antes del 10) no hay: se usa la elegida a mano o la DPS propia. Se recalcula al cambiar
+-- los talentos (CHARACTER_POINTS_CHANGED, PLAYER_TALENT_UPDATE).
+local ramaTal, ramaTalLista
+function A.ramaPorTalentos()
+  if ramaTalLista then return ramaTal end
+  local puntos, total = {}, 0
+  for t = 1, 3 do
+    local _, _, p = GetTalentTabInfo(t)
+    puntos[t] = p or 0; total = total + puntos[t]
+  end
+  if total == 0 then return nil end -- sin puntos o talentos aun sin cargar: no se guarda
+  local mejor = 1
+  for t = 2, 3 do if puntos[t] > puntos[mejor] then mejor = t end end
+  local cand = {}
+  for _, o in ipairs(A.opcionesLeveo()) do if o.spec == mejor then cand[#cand + 1] = o end end
+  local elegida = cand[1]
+  if #cand > 1 then
+    local rangos = {}
+    for t = 1, 3 do
+      for i = 1, GetNumTalents(t) do
+        local n, _, _, _, r = GetTalentInfo(t, i)
+        if n then rangos[n] = r end
+      end
+    end
+    -- Nota = puntos tuyos que el plan tambien pone, menos los que tienes y el plan no usa
+    -- (los planes de una misma pestana comparten casi todo: lo que decide es lo distinto)
+    local nota = nil
+    for _, o in ipairs(cand) do
+      local plan = {}
+      for _, p in ipairs(o.plan.talentos or {}) do
+        local n = GetSpellInfo(p[1])
+        if n then plan[n] = (plan[n] or 0) + p[2] end
+      end
+      local s = 0
+      for n, r in pairs(rangos) do
+        if r > 0 then s = s + (plan[n] and math.min(r, plan[n]) or -r) end
+      end
+      -- a igualdad, la DPS (la que menos riesgo tiene si te equivocas)
+      if not nota or s > nota or (s == nota and o.rol == "DPS") then elegida, nota = o, s end
+    end
+  end
+  ramaTal, ramaTalLista = elegida, true
+  return elegida
+end
+local vigila = CreateFrame("Frame")
+vigila:RegisterEvent("CHARACTER_POINTS_CHANGED")
+vigila:RegisterEvent("PLAYER_TALENT_UPDATE")
+vigila:RegisterEvent("PLAYER_ENTERING_WORLD")
+vigila:SetScript("OnEvent", function()
+  local antes = ramaTal
+  ramaTal, ramaTalLista = nil, false
+  if not (A.db and A.db.ramaAuto) then return end
+  local ahora = A.ramaPorTalentos()
+  if ahora and antes and ahora ~= antes then
+    A.msg("tus talentos son de " .. ahora.rama .. ": la rotacion de leveo cambia a esa rama.")
+  end
+  if A.programarConfig then A.programarConfig(0.5) end
+end)
+
+-- Rama de leveo en uso: por talentos (si esta activado y ya tienes puntos), si no la elegida
+-- (por nombre), la del rol de antes o la DPS propia
 function A.opcionLeveo()
+  if A.db and A.db.ramaAuto then
+    local o = A.ramaPorTalentos()
+    if o then return o end
+  end
   local t = A.opcionesLeveo()
   local sel = A.db and A.db.leveoSel
   for _, o in ipairs(t) do if o.rama == sel then return o end end

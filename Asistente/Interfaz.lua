@@ -124,7 +124,7 @@ for s = 0, 3 do
     if A.db.modo == "LEVEO" then
       local o = A.opcionesLeveo()[s + 1]
       if o then
-        A.db.leveoSel = o.rama; vistaSpec = nil; A.configurar()
+        A.db.leveoSel = o.rama; A.db.ramaAuto = false; vistaSpec = nil; A.configurar()
         A.msg("leveo con " .. o.rama .. " (" .. o.rol .. ")")
         if A.db.autoTalentos then A.ponerTalentos() end
       end
@@ -184,6 +184,18 @@ end)
 local bCds = boton(20, -232, 180, "", function() A.db.cds = not A.db.cds; refrescar() end)
 -- Leveo: caza de mision (matar X enemigos / recoger X objetos en la zona donde estas)
 local bCaza = boton(20, -260, 180, "Caza de mision...", function() A.abrirCaza() end)
+local bRama = boton(210, -260, 190, "", function()
+  if InCombatLockdown() then A.msg("no se puede cambiar en combate.") return refrescar() end
+  A.db.ramaAuto = not A.db.ramaAuto
+  local o = A.opcionLeveo()
+  if A.db.ramaAuto then
+    A.msg(A.ramaPorTalentos() and ("rama por talentos: " .. o.rama)
+      or ("rama por talentos (aun sin puntos: " .. (o and o.rama or "?") .. ")"))
+  end
+  vistaSpec = nil; A.configurar()
+  if A.db.autoTalentos then A.ponerTalentos() end
+  refrescar()
+end)
 
 function refrescar()
   local clase = miClase()
@@ -195,7 +207,8 @@ function refrescar()
   local leveo = A.db.modo == "LEVEO"
   local plan = A.planLeveo()
   -- Leveo: ramas de leveo de la clase; PVE/PVP: especialidad
-  tSpec:SetText(leveo and "Rama de leveo (rotacion y talentos)" or "Especialidad (PVE y PVP)")
+  tSpec:SetText(leveo and (A.db.ramaAuto and A.ramaPorTalentos() and "Rama de leveo (sale de tus talentos)"
+    or "Rama de leveo (rotacion y talentos)") or "Especialidad (PVE y PVP)")
   local ops, elegida = A.opcionesLeveo(), A.opcionLeveo()
   for s = 0, 3 do
     local t
@@ -215,6 +228,8 @@ function refrescar()
   bIni:SetText("Iniciar combate: " .. (A.db.iniciar and "SI" or "NO"))
   mostrarSi(bIni, A.db.modo ~= "LEVEO")
   mostrarSi(bCaza, A.db.modo == "LEVEO")
+  bRama:SetText("Rama por talentos: " .. (A.db.ramaAuto and "SI" or "NO"))
+  mostrarSi(bRama, A.db.modo == "LEVEO")
   bCds:SetText("Cooldowns: " .. (A.db.cds and "SI" or "NO"))
   bTal:SetText("Talentos automaticos: " .. (A.db.autoTalentos and "SI" or "NO"))
   bRac:SetText("Raciales: " .. (A.db.raciales and "SI" or "NO"))

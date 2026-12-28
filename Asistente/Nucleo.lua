@@ -303,6 +303,7 @@ raiz:SetScript("OnEvent", function(_, e, unidad, hechizo)
       if A.db.raciales == nil then A.db.raciales = true end
       if A.db.autoTalentos == nil then A.db.autoTalentos = false end
       if A.db.guepardo == nil then A.db.guepardo = true end
+      if A.db.ramaAuto == nil then A.db.ramaAuto = true end -- rama de leveo por talentos
       A.version = GetAddOnMetadata and GetAddOnMetadata("Asistente", "Version") or "?"
       A.msg(A.version .. " cargado. Escribe /asis para configurar. Activar/pausar: " .. A.db.tecla)
       A.configurar()

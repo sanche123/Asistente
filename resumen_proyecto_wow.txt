@@ -1,5 +1,5 @@
 PROYECTO "ASISTENTE" - WoW 3.3.5a de Last Havens (https://lasthavens.com)
-Los administradores dieron permiso para automatizar. Actualizado: 21-dic-2026 (version 1.0.6).
+Los administradores dieron permiso para automatizar. Actualizado: 28-dic-2026 (version 1.0.7).
 Repositorio publico: https://github.com/sanche123/Asistente
 Descarga directa (siempre la ultima): https://github.com/sanche123/Asistente/releases/latest/download/Asistente.exe
 
@@ -45,6 +45,9 @@ VERSIONES
 1.0.4 (20-dic) distancias corregidas y habilidades nuevas (ver PELEA y POR CLASE).
 1.0.5 (20-dic) autoactualizacion: un .bat cambia el .exe cuando se cierra (antes WinError 5).
 1.0.6 (21-dic) cazador: Vibora fuera de combate, Fuego rapido a elites/jefes, Picadura de vibora.
+1.0.7 (28-dic) dos pantallas: escala por monitor (antes SetProcessDPIAware, que ademas impedia a
+      mss fijar la suya); si en 20 s no encuentra la marca, dice ventana y monitores en la consola.
+      Rama de leveo por talentos (SI por defecto). Guerrero: Grito de batalla/orden ya no se alternan.
 
 ==================================================================================================
 ARCHIVOS DEL ADDON
@@ -68,9 +71,13 @@ Sanadores: 5 botones "/focus" + 1 por cura sobre el foco + rellenos (pisa tu foc
 INTERFAZ (/asis o clic izquierdo en el boton del minimapa)
 ==================================================================================================
 Cabecera con la version. Solo la clase del personaje. Modo: Leveo / PVE / PVP.
-PVE/PVP: se elige especialidad (o automatica por talentos). Leveo: se elige la rama (las 3 de la
-clase; druida 4: Feral gato y oso), que define rotacion, rol y plan de talentos; se guarda por
-personaje (si no hay, la DPS propia).
+PVE/PVP: se elige especialidad (o automatica por talentos). Leveo: la rama (las 3 de la clase;
+druida 4: Feral gato y oso) define rotacion, rol y plan de talentos. "Rama por talentos" (SI por
+defecto, A.db.ramaAuto): la pestana con mas puntos; si tiene varias ramas (Feral), la de nota mas
+alta = puntos tuyos que su plan tambien pone menos los que tienes y no usa. Se recalcula al cambiar
+talentos y avisa en el chat si cambia. Sin puntos (antes del 10) usa la elegida a mano o la DPS
+propia. Pulsar una rama a mano pone "Rama por talentos" en NO. Se guarda por personaje.
+Dentro de cada rotacion, las habilidades que no conoces (talentos que no tienes) se saltan solas.
 Opciones: iniciar combate (solo PVE/PVP), cooldowns, raciales, talentos automaticos, reserva de
 mana, multidisparo (cazador), aspecto del guepardo (cazador en Leveo, SI por defecto), tecla
 activar/pausar (F8), "Caza de mision..." (Leveo). Panel derecho: rotacion en uso (+ asistir).
@@ -129,6 +136,9 @@ GUERRERO (Leveo)
   Furia (lista propia): Postura de batalla para cargar y luego rabiosa; antes del 30 (sin
   rabiosa) se queda en batalla con Hender, Abrumar y Atronar (2+). Nuevas: Rabia rabiosa (ira <30),
   Interceptar a distancia en pelea, Hendidura.
+  Gritos: Grito de batalla y Grito de orden se quitan uno al otro; manda el primero de la lista
+  (tanque: Grito de orden; DPS: batalla). Batalla no si hay Bendicion de poderio; orden no si hay
+  Pacto de sangre (los taparian y daria error).
   Proteccion: Postura de batalla para cargar y luego defensiva. Nuevas: Ola de choque, Golpe
   conmocionador, Hendidura. Atronar del tanque: pegado al enemigo (sin contar enemigos).
   "Carga lista" = fuera de combate, enemigo aprobado a 8-25 m, sin enfriamiento. Ejecutar primero.

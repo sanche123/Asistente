@@ -9,8 +9,14 @@ do
   F.forma("batalla", 2457, "Postura de batalla")
   F.forma("berserker", 2458, "Postura rabiosa")
   F.forma("defensiva", 71, "Postura defensiva")
-  F.buff("grito", 6673, "Grito de batalla")
-  F.buff("comandante", 469, "Grito de mando")
+  -- Grito de batalla y Grito de orden no pueden estar los dos (uno quita el otro): con los dos
+  -- en la lista se pasaba la pelea alternandolos. El primero de la lista manda. Tampoco se
+  -- lanzan si un aura igual o mejor de otro los tapa (daria error y se reintentaria).
+  local function hay(...)
+    for _, id in ipairs({ ... }) do if UnitBuff("player", N(id) or "") then return true end end
+  end
+  F.buff("grito", 6673, "Grito de batalla", function() return not hay(469, 19740, 25782) end)
+  F.buff("comandante", 469, "Grito de orden", function() return not hay(6673, 6307) end)
   h("sangre", 2687, "Sangre sedienta si falta rabia", function() return rabia() < 20 and P.pelea() end, { libre = true })
   h("victoria", 34428, "Carga victoriosa", function() return F.mele() end)
   F.dot("rend", 772, "Hender")
@@ -73,14 +79,14 @@ do
   local MODOS = {
     PVE = { "batalla carga grito sangre barrido filo rend mortal ejecutar sobrepoder torbellino embate hendidura golpe atacar",
             "berserker grito sangre rabiaB deseo imprudencia ejecutar sanguinaria torbellino embate hendidura golpe atacar",
-            "defensiva comandante sangre provocar choque revancha onda conmocion devastar trueno desmoralizador hendidura golpe bloqueo atacar" },
+            "defensiva comandante grito sangre provocar choque revancha onda conmocion devastar trueno desmoralizador hendidura golpe bloqueo atacar" },
     PVP = { "batalla grito pummel hamstring interceptar lanzar rend mortal ejecutar sobrepoder golpe atacar",
             "berserker grito pummel hamstring interceptar lanzar ejecutar sanguinaria torbellino golpe imprudencia atacar",
             "defensiva comandante bashe hamstring interceptar choque revancha devastar golpe bloqueo atacar" },
   }
   local perfil = F.perfil(MODOS, {
     DPS = "batalla carga grito sangre victoria ejecutar barrido filo rendlv mortal sobrepoder truenolv hendidura golpe atacar",
-    TANQUE = "batallacarga carga defensivalv grito comandante sangre victoria provocar bloqueo choque revancha onda conmocion trueno desmoralizador devastar rendlv hendidura golpe atacar",
+    TANQUE = "batallacarga carga defensivalv comandante grito sangre victoria provocar bloqueo choque revancha onda conmocion trueno desmoralizador devastar rendlv hendidura golpe atacar",
   }, "carga victoria", {
     -- Furia: Carga en batalla y luego rabiosa; antes del 30, en batalla con Hender y Abrumar
     [2] = "batallacarga batallafuria carga berserkerlv grito sangre rabiaB victoria deseo imprudencia interceptar ejecutar sanguinaria torbellino embate rendlv sobrepoder truenolv hendidura golpe atacar",

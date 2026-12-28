@@ -14,7 +14,28 @@ from ctypes import wintypes
 import mss
 
 user32 = ctypes.windll.user32
-user32.SetProcessDPIAware()
+
+
+def escala_por_monitor():
+    """Coordenadas reales (pixeles fisicos) en TODOS los monitores, aunque tengan distinta escala
+    (p. ej. portatil al 125% y otra pantalla al 100%). Con SetProcessDPIAware (solo la escala del
+    monitor principal) la ventana en la otra pantalla daba coordenadas que no coincidian con la
+    captura y la marca no aparecia. Solo se puede fijar una vez por proceso: va antes de mss."""
+    try:  # Windows 10 1703+: por monitor v2
+        user32.SetProcessDpiAwarenessContext.restype = wintypes.BOOL
+        if user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
+            return
+    except (AttributeError, OSError):
+        pass
+    try:  # Windows 8.1+: por monitor
+        if ctypes.windll.shcore.SetProcessDpiAwareness(2) == 0:
+            return
+    except (AttributeError, OSError):
+        pass
+    user32.SetProcessDPIAware()
+
+
+escala_por_monitor()
 user32.GetForegroundWindow.restype = wintypes.HWND
 
 # ---------------------------------------------------------------- teclado
@@ -144,8 +165,18 @@ def leer(captura, hwnd, pos):
     return decodificar(img.pixel(0, 0))
 
 
+def avisar_sin_marca(captura, hwnd):
+    """Una vez: donde cree que esta la ventana y que monitores ve, para saber que falla."""
+    x0, y0, ancho, alto = origen(hwnd)
+    print(f"No encuentro la marca del addon. Ventana del frente: x={x0} y={y0} {ancho}x{alto}.")
+    for i, m in enumerate(captura.monitors[1:], 1):
+        print(f"  Monitor {i}: x={m['left']} y={m['top']} {m['width']}x{m['height']}")
+    print("  Comprueba que el juego este al frente y el asistente activo (/asis).")
+
+
 def main():
     posiciones, busquedas = {}, {}
+    sin_marca, avisado = time.monotonic(), False
     ultimo, anterior = 0.0, None
     mantenida = None  # tecla que se esta manteniendo pulsada (girar en la caza)
 
@@ -172,6 +203,10 @@ def main():
                         posiciones[hwnd] = buscar(captura, hwnd)
                         if posiciones[hwnd] and not pos:
                             print("Addon encontrado.")
+                            sin_marca, avisado = time.monotonic(), False
+                        elif not posiciones[hwnd] and not avisado and time.monotonic() - sin_marca > 20:
+                            avisar_sin_marca(captura, hwnd)
+                            avisado = True
                     continue
                 foco, boton = senal
                 if foco == 6 and boton and boton <= len(TECLAS):
