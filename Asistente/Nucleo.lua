@@ -61,9 +61,22 @@ function A.configurar()
   end
   -- Copia de los botones de la rotacion y, detras, las raciales (si estan activadas)
   botonesDef, raciales = {}, A.raciales()
-  for i, d in ipairs(perfil.botones()) do botonesDef[i] = d end
   botonAsistir, caza = nil, {}
   local cazando = A.caza and A.caza.activo and A.enLeveo()
+  -- Si la rotacion no cabe con las teclas de la caza / asistir y las raciales, se recorta ELLA
+  -- (las de menos prioridad, guardando el relleno del final), nunca esas teclas.
+  local rot = perfil.botones()
+  local extra = (cazando and 6 or (A.puedeAsistir() and 1 or 0)) + #raciales
+  if A.rolRotacion() ~= "SANADOR" and #rot + extra > #TECLAS and #rot > 2 then
+    local fuera = {}
+    while #rot + extra > #TECLAS and #rot > 2 do
+      local r = table.remove(rot, #rot - 1)
+      table.insert(fuera, 1, r.h or "?")
+    end
+    A.avisar("recorte" .. table.concat(fuera), "no caben todas tus habilidades en las " .. #TECLAS
+      .. " teclas; se quedan fuera las de menos prioridad: " .. table.concat(fuera, ", ") .. ".")
+  end
+  for i, d in ipairs(rot) do botonesDef[i] = d end
   if cazando then
     -- Caza de mision: sus 6 teclas (sin asistir al foco: se caza solo)
     for _, d in ipairs({

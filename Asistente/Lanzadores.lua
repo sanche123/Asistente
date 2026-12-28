@@ -46,6 +46,8 @@ do
   h("sombraLv", 34433, "Ente de las sombras bajo 50% de mana", function()
     return P.pelea() and A.mana() < 0.5 and P.rango({ h = N(589) }) end)
   F.buff("abrazo", 15286, "Abrazo vampirico")
+  F.talentos = "abrazo:escudo,dolor toque:plaga,explosion,dolor tortura:castigo,varita "
+    .. "silencio:dolor dispersion:dolor"
   varita(F)
   F.detener()
   local function sinSombra() return not P.tengo(N(15473)) end
@@ -81,6 +83,9 @@ do
   F.golpe("cortar", 57994, "Cizalla de viento al que lanza", function() return P.casteando() end)
   h("maestria", 16166, "Maestria elemental (cooldowns)", function() return P.fuerte() end, { libre = false })
   F.ataque()
+  F.talentos = "maestria:flameo,lava,rayo rabia:flameo,tormenta espiritu:flameo,tormenta "
+    .. "trueno:terrestre,cadena,rayo,rayoM tormenta:lavalash,terrestre,rayoM,rayo "
+    .. "lavalash:terrestre,rayoM,rayo"
   -- Enemigo encima (unos 10 m): ahi no se para el autoataque, porque sin mana (o si te alcanza)
   -- el chaman tiene que pegar con el arma. De lejos solo se para si puede lanzar la Descarga.
   local function encima() return P.obj() and A.aMele({ 17364, 60103 }) end
@@ -197,6 +202,11 @@ do
   varita(F)
 
   F.detener()
+  local DANO = "piro,bomba,congelar,lanzaC,lanza,remate,arcano,misiles,barrera,bola,rayoescarcha,scorch,explosion"
+  F.talentos = "barrerah:" .. DANO .. " elemental:" .. DANO .. " poder:" .. DANO .. " combustion:" .. DANO
+    .. " venas:" .. DANO .. " piro:bomba,bola,rayoescarcha,arcano,misiles,explosion"
+    .. " bomba:bola,rayoescarcha,arcano,misiles,explosion congelar:lanza,rayoescarcha,bola,arcano"
+    .. " barrera:misiles,bola,rayoescarcha"
   local BASE = "detener molten mageA hielo brillo bloque evoca contra "
   local MODOS = {
     PVE = { BASE .. "poder imagen bomba arcano misiles barrera varita",
@@ -246,6 +256,9 @@ do
   varita(F)
 
   F.detener()
+  local DOT = "corrupcion,agonia,elementos,inmolar,sombra,incinerar"
+  F.talentos = "metamorfosis:" .. DOT .. " empoderar:" .. DOT .. " inestable:inmolar,drenaralma,sombra,incinerar "
+    .. "haunt:inmolar,drenaralma,sombra,incinerar conflagrar:caos,incinerar,sombra caos:incinerar,sombra"
   local BASE = "detener armadura armadura2 piel imp vacio guardian tap "
   local MODOS = {
     PVE = { BASE .. "elementos corrupcion agonia inestable haunt drenaralma sombra varita",

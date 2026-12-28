@@ -178,11 +178,15 @@ local function lista(s)
     texto = (A.opcionLeveo().propia and s == 1) and LEVEO
       or ("guepardo " .. MODOS.PVE[s]:gsub("sanar auto marca", "sanar marca auto"):gsub("serpiente", "viperinaLv serpiente"))
   end
+  -- Talentos de cualquier rama (solo ocupan tecla si los tienes)
+  texto = A.conTalentos(texto, "intimidar:mortal colera:mortal silencio:mortal explosivo:matar,serpiente "
+    .. "negra:matar,serpiente quimera:certero,arcano,firme certero:multi,arcano,firme")
   for k in texto:gmatch("%a+") do
+    local r = CAT[k]
     local dh = sabe(N(61846))
     local sobra = (k == "guepardo" and not A.db.guepardo)  -- guepardo opcional
       or (k == "halcon" and dh) or (k == "dracohalcon" and not dh) -- uno de los dos aspectos
-    if not sobra then table.insert(t, CAT[k]) end
+    if not sobra and r.h and sabe(r.h) then table.insert(t, r) end
   end
   return t
 end

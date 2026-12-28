@@ -223,10 +223,12 @@ function A.fabrica(cfg)
       else
         texto = modos[A.db.modo][s] or modos[A.db.modo][1]
       end
+      texto = A.conTalentos(texto, F.talentos)
+      -- Solo lo que conoces ocupa tecla (se rehace al aprender hechizos o cambiar talentos)
       local t = {}
       for k in texto:gmatch("%a+") do
-        assert(cat[k], "falta la entrada " .. k)
-        t[#t + 1] = cat[k]
+        local r = assert(cat[k], "falta la entrada " .. k)
+        if r.h and sabe(r.h) then t[#t + 1] = r end
       end
       return t
     end

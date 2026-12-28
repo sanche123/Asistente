@@ -36,7 +36,12 @@ def escala_por_monitor():
 
 
 escala_por_monitor()
+kernel32 = ctypes.windll.kernel32
 user32.GetForegroundWindow.restype = wintypes.HWND
+user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+user32.IsWindow.argtypes = user32.IsIconic.argtypes = [wintypes.HWND]
+user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.c_void_p]
+user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 
 # ---------------------------------------------------------------- teclado
 ULONG_PTR = ctypes.c_size_t
@@ -115,6 +120,99 @@ def pulsar(n):
     subir(n)
 
 
+# ------------------------------------------------- teclas al juego en segundo plano
+# Con el juego al frente se usa SendInput (lo de siempre). Si haces clic en otra ventana (un video
+# en la otra pantalla), SendInput iria a ESA ventana: entonces las teclas se mandan directamente a
+# la ventana del juego con PostMessage, sin tocar la ventana que estas usando.
+WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP = 0x0100, 0x0101, 0x0104, 0x0105
+VK = {(0x52, False): 0x60, (0x4F, False): 0x61, (0x50, False): 0x62, (0x51, False): 0x63,
+      (0x4B, False): 0x64, (0x4C, False): 0x65, (0x4D, False): 0x66, (0x47, False): 0x67,
+      (0x48, False): 0x68, (0x49, False): 0x69, POR: 0x6A, MAS: 0x6B, MENOS: 0x6D, PUNTO: 0x6E,
+      DIV: 0x6F, SHIFT: 0x10, CTRL: 0x11, ALT: 0x12}
+VK_IZQ = {SHIFT: 0xA0, CTRL: 0xA2, ALT: 0xA4}  # izquierda de cada modificador
+destinos = {}
+
+
+def destino(hwnd):
+    """Ventana que recibe el teclado: en las apps hechas con Chromium/Electron es una ventana
+    hija (Chrome_RenderWidgetHostHWND); si no hay, la propia ventana del juego."""
+    if hwnd in destinos:
+        return destinos[hwnd]
+    hallada = []
+    PROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def mirar(h, _):
+        nombre = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(h, nombre, 64)
+        if nombre.value == "Chrome_RenderWidgetHostHWND":
+            hallada.append(h)
+            return False
+        return True
+    user32.EnumChildWindows(hwnd, PROC(mirar), 0)
+    destinos[hwnd] = hallada[0] if hallada else hwnd
+    return destinos[hwnd]
+
+
+def mensaje(hwnd, clave, soltar, alt):
+    scan, ext = clave
+    lp = 1 | (scan << 16) | ((1 << 24) if ext else 0) | ((1 << 29) if alt else 0)
+    if soltar:
+        lp |= (1 << 30) | (1 << 31)
+    sistema = alt or clave == ALT
+    tipo = (WM_SYSKEYUP if soltar else WM_SYSKEYDOWN) if sistema else (WM_KEYUP if soltar else WM_KEYDOWN)
+    user32.PostMessageW(hwnd, tipo, VK[clave], lp & 0xFFFFFFFF)
+
+
+def con_modificadores(hwnd, mods, accion):
+    """Shift/Ctrl/Alt: el juego mira si estan pulsados con GetKeyState. Se comparte el estado del
+    teclado con su hilo un momento y se marcan como pulsados mientras procesa la tecla."""
+    if not mods:
+        accion()
+        return
+    tid = user32.GetWindowThreadProcessId(hwnd, None)
+    yo = kernel32.GetCurrentThreadId()
+    unido = bool(user32.AttachThreadInput(yo, tid, True))
+    viejo = (ctypes.c_ubyte * 256)()
+    try:
+        if unido:
+            user32.GetKeyboardState(viejo)
+            nuevo = (ctypes.c_ubyte * 256)(*viejo)
+            for m in mods:
+                nuevo[VK[m]] = nuevo[VK_IZQ[m]] = 0x80
+            user32.SetKeyboardState(nuevo)
+        accion()
+        time.sleep(0.06)  # que el juego lo procese con los modificadores puestos
+    finally:
+        if unido:
+            user32.SetKeyboardState(viejo)
+            user32.AttachThreadInput(yo, tid, False)
+
+
+def bajar_en(hwnd, n):
+    mods, clave = TECLAS[n - 1]
+    h, alt = destino(hwnd), ALT in mods
+
+    def accion():
+        for m in mods:
+            mensaje(h, m, False, alt)
+        mensaje(h, clave, False, alt)
+    con_modificadores(hwnd, mods, accion)
+
+
+def subir_en(hwnd, n):
+    mods, clave = TECLAS[n - 1]
+    h, alt = destino(hwnd), ALT in mods
+    mensaje(h, clave, True, alt)
+    for m in reversed(mods):
+        mensaje(h, m, True, alt and m != ALT)
+
+
+def pulsar_en(hwnd, n):
+    bajar_en(hwnd, n)
+    time.sleep(0.02)
+    subir_en(hwnd, n)
+
+
 # ---------------------------------------------------------------- pantalla
 def decodificar(rgb):
     """Senal: R = boton de foco previo (0-5; 6 = mantener la tecla pulsada), G = fila (0-6),
@@ -171,27 +269,36 @@ def avisar_sin_marca(captura, hwnd):
     print(f"No encuentro la marca del addon. Ventana del frente: x={x0} y={y0} {ancho}x{alto}.")
     for i, m in enumerate(captura.monitors[1:], 1):
         print(f"  Monitor {i}: x={m['left']} y={m['top']} {m['width']}x{m['height']}")
-    print("  Comprueba que el juego este al frente y el asistente activo (/asis).")
+    print("  Pon el juego al frente la primera vez y activa el asistente (/asis).")
 
 
 def main():
     posiciones, busquedas = {}, {}
     sin_marca, avisado = time.monotonic(), False
     ultimo, anterior = 0.0, None
-    mantenida = None  # tecla que se esta manteniendo pulsada (girar en la caza)
+    juego = None       # ventana donde se encontro la marca: solo se trabaja con ella
+    fondo_avisado = False
+    mantenida = None   # (boton, ventana o None si fue con SendInput): girar en la caza
 
     def soltar_mantenida():
         nonlocal mantenida
         if mantenida:
-            subir(mantenida)
+            boton, ventana = mantenida
+            if ventana:
+                subir_en(ventana, boton)
+            else:
+                subir(boton)
             mantenida = None
     print("Esperando al addon. Deja el juego al frente.")
     try:
         with mss.mss() as captura:
             while True:
                 time.sleep(0.05)
-                hwnd = user32.GetForegroundWindow()
-                if not hwnd:
+                frente = user32.GetForegroundWindow()
+                if juego and not user32.IsWindow(juego):
+                    juego = None  # el juego se cerro: se vuelve a buscar en la ventana del frente
+                hwnd = juego or frente
+                if not hwnd or user32.IsIconic(hwnd):
                     soltar_mantenida()
                     continue
                 pos = posiciones.get(hwnd)
@@ -201,21 +308,33 @@ def main():
                     if time.monotonic() - busquedas.get(hwnd, 0) > 2:
                         busquedas[hwnd] = time.monotonic()
                         posiciones[hwnd] = buscar(captura, hwnd)
-                        if posiciones[hwnd] and not pos:
-                            print("Addon encontrado.")
+                        if posiciones[hwnd]:
+                            if not pos:
+                                print("Addon encontrado.")
+                            juego = hwnd
                             sin_marca, avisado = time.monotonic(), False
-                        elif not posiciones[hwnd] and not avisado and time.monotonic() - sin_marca > 20:
+                        elif not avisado and time.monotonic() - sin_marca > 20 and hwnd == frente:
                             avisar_sin_marca(captura, hwnd)
                             avisado = True
                     continue
+                al_frente = hwnd == frente
+                if not al_frente and not fondo_avisado:
+                    print("El juego no esta al frente: las teclas van directas a su ventana.")
+                    fondo_avisado = True
+                elif al_frente:
+                    fondo_avisado = False
                 foco, boton = senal
                 if foco == 6 and boton and boton <= len(TECLAS):
                     # Mantener pulsada mientras el addon la pida (girar)
-                    if mantenida != boton:
+                    quien = None if al_frente else hwnd
+                    if mantenida != (boton, quien):
                         soltar_mantenida()
-                        bloq_num_encendido()
-                        bajar(boton)
-                        mantenida = boton
+                        if al_frente:
+                            bloq_num_encendido()
+                            bajar(boton)
+                        else:
+                            bajar_en(hwnd, boton)
+                        mantenida = (boton, quien)
                         print("mantener " + NOMBRES[boton - 1])
                     continue
                 soltar_mantenida()
@@ -224,16 +343,24 @@ def main():
                 espera = 1.5 if senal == anterior else 0.4
                 if time.monotonic() - ultimo < espera:
                     continue
-                bloq_num_encendido()
-                if foco:  # sanadores: primero poner el foco en quien hay que curar
-                    pulsar(foco)
-                    time.sleep(0.05)
-                pulsar(boton)
+                if al_frente:
+                    bloq_num_encendido()
+                    if foco:  # sanadores: primero poner el foco en quien hay que curar
+                        pulsar(foco)
+                        time.sleep(0.05)
+                    pulsar(boton)
+                else:
+                    if foco:
+                        pulsar_en(hwnd, foco)
+                        time.sleep(0.05)
+                    pulsar_en(hwnd, boton)
                 ultimo, anterior = time.monotonic(), senal
-                print((NOMBRES[foco - 1] + " -> " if foco else "") + NOMBRES[boton - 1])
+                print((NOMBRES[foco - 1] + " -> " if foco else "") + NOMBRES[boton - 1]
+                      + ("" if al_frente else "  (fondo)"))
 
     finally:
         soltar_mantenida()  # nunca dejar una tecla pulsada al salir
+
 
 if __name__ == "__main__":
     try:

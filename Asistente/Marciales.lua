@@ -44,6 +44,12 @@ do
     return F.pegado() and (A.cuantosMele() >= 3 or P.fuerte()) end)
   h("rabiaB", 18499, "Rabia rabiosa si falta rabia", function()
     return P.pelea() and F.mele() and rabia() < 30 end)
+  h("ultima", 12975, "Ultima resistencia bajo 25%", function()
+    return P.pelea() and P.vida("player") < 0.25 end, { libre = true })
+  -- Talentos de las 3 ramas: se usan los que tengas, elijas la rama que elijas
+  F.talentos = "ultima:carga,sangre mortal:ejecutar,rendlv,rend,sobrepoder,torbellino,embate,trueno,truenolv,hendidura,golpe sanguinaria:rendlv,rend,mortal,sobrepoder,torbellino,embate,trueno,truenolv,hendidura,golpe "
+    .. "barrido:mortal,sanguinaria,ejecutar,sobrepoder,torbellino,embate,trueno,truenolv,hendidura,golpe filo:mortal,sanguinaria,ejecutar,sobrepoder,torbellino,embate,trueno,truenolv,hendidura,golpe "
+    .. "deseo:ejecutar,mortal,sanguinaria,sobrepoder,torbellino,embate,trueno,truenolv,hendidura,golpe onda:sobrepoder,torbellino,embate,trueno,truenolv,hendidura,golpe conmocion:sobrepoder,torbellino,embate,trueno,truenolv,hendidura,golpe"
   h("bloqueo", 2565, "Bloqueo de escudo bajo 70%", function() return F.mele() and P.vida("player") < 0.7 end)
   h("provocar", 355, "Provocar", function(r)
     return P.rango(r) and UnitExists("targettarget") and not UnitIsUnit("targettarget", "player") end)
@@ -123,6 +129,10 @@ do
     return P.pelea() and A.mana() < 0.6 and not P.tengo(r.h) end, { unidad = "player" })
   h("manos", 633, "Imposicion de manos propia bajo 15%", function()
     return P.pelea() and P.vida("player") < 0.15 end, { libre = true, unidad = "player" })
+  F.golpe("choqueS", 20473, "Choque sagrado (ofensivo)", function() return A.mana() > 0.3 end)
+  F.talentos = "cruzado:juicio,exorcismo,consagracion,ira tormenta:exorcismo,consagracion,ira "
+    .. "choqueS:exorcismo,consagracion,ira vengador:juicio,cruzado escudosag:consagracion,ira "
+    .. "honrado:consagracion,ira furiav:juicio,cruzado"
   F.golpe("martilloLv", 853, "Martillo de justicia al que lanza", function() return P.casteando() end)
   F.golpe("exorcismo", 879, "Exorcismo (con su proc)", function() return P.tengo(N(59578)) end)
   F.golpe("ira", 24275, "Martillo de ira bajo 20%", function() return P.vida("target") < 0.2 end)
@@ -228,6 +238,8 @@ do
   veneno("venenoa", 1, INST, MORT, "Veneno en la mano derecha (instantaneo)")
   veneno("venenob", 2, MORT, INST, "Veneno en la mano izquierda (mortal)")
   h("matanza", 51690, "Racha asesina (cooldowns)", function() return P.fuerte() and F.mele() end)
+  F.talentos = "flurry:tajar adrenalina:tajar matanza:tajar paso:tajar riposte:siniestro,hemorragia,mutilar "
+    .. "mutilar:siniestro,hemorragia,punalada hemorragia:siniestro,punalada"
 
   local MODOS = {
     PVE = { "venenoa venenob evasion patada tajar desgarrar envenenar mutilar atacar",
@@ -268,6 +280,10 @@ do
   h("hervorLv", 48721, "Hervor de sangre con 2+ enemigos encima", function()
     return F.pegado() and A.cuantosMele() >= 2 and enfermo() end)
   F.golpe("runico", 56815, "Golpe runico")
+  F.talentos = "huesos:toque,plaga vampirica:toque,plaga armadura:toque,plaga gargola:toque,plaga "
+    .. "corazon:golpescarcha,golpesangre,espiral azote:golpescarcha,golpesangre,espiral "
+    .. "aniquilar:golpescarcha,golpesangre,espiral aullido:golpescarcha,golpesangre,espiral "
+    .. "golpescarcha:golpesangre,espiral"
   h("huesos", 49222, "Escudo de huesos", function(r) return P.pelea() and not P.tengo(r.h) end, { libre = true })
   h("vampirica", 55233, "Sangre vampirica bajo 45%", function() return P.vida("player") < 0.45 and P.pelea() end, { libre = true })
   h("fortaleza", 48792, "Fortaleza helada bajo 30%", function() return P.vida("player") < 0.3 and P.pelea() end, { libre = true })

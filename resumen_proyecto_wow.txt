@@ -1,5 +1,5 @@
 PROYECTO "ASISTENTE" - WoW 3.3.5a de Last Havens (https://lasthavens.com)
-Los administradores dieron permiso para automatizar. Actualizado: 28-dic-2026 (version 1.0.7).
+Los administradores dieron permiso para automatizar. Actualizado: 28-dic-2026 (version 1.0.8).
 Repositorio publico: https://github.com/sanche123/Asistente
 Descarga directa (siempre la ultima): https://github.com/sanche123/Asistente/releases/latest/download/Asistente.exe
 
@@ -8,8 +8,12 @@ QUE ES
 ==================================================================================================
 Addon Lua (carpeta Asistente/) + lector de teclas en Python (asistente.py, solo Windows).
 El addon decide que hacer y pinta un cuadro de 14x14 px arriba a la izquierda (marca rosa fija a
-su derecha). Python busca la marca en la ventana del frente, lee el color del cuadro y pulsa la
-tecla (SendInput propio; enciende Bloq Num si esta apagado). El juego tiene que estar al frente.
+su derecha). Python busca la marca en la ventana del frente y, al encontrarla, SE QUEDA con esa ventana (el
+juego): lee el color del cuadro y pulsa la tecla. Juego al frente: SendInput propio (enciende Bloq
+Num). Juego visible pero NO al frente (clic en un video en la otra pantalla): PostMessage a su
+ventana (hija Chrome_RenderWidgetHostHWND si es Chromium/Electron); Shift/Ctrl/Alt marcados con
+AttachThreadInput + SetKeyboardState mientras procesa. Nunca manda teclas a otra ventana. Si el
+juego esta tapado o minimizado no ve la marca y no hace nada. La consola marca "(fondo)".
 Se juega con la APLICACION DE ESCRITORIO de Last Havens (empezo en el navegador; las reglas de
 teclas vienen de ahi). Addons en %APPDATA%\Lasthavens\AddOns.
 
@@ -48,6 +52,9 @@ VERSIONES
 1.0.7 (28-dic) dos pantallas: escala por monitor (antes SetProcessDPIAware, que ademas impedia a
       mss fijar la suya); si en 20 s no encuentra la marca, dice ventana y monitores en la consola.
       Rama de leveo por talentos (SI por defecto). Guerrero: Grito de batalla/orden ya no se alternan.
+1.0.8 (28-dic) el lector se queda con la ventana del juego y, si no esta al frente, le manda las
+      teclas directamente (PostMessage). Talentos de cualquier rama en todas las clases; solo
+      ocupan tecla las habilidades que conoces; si no cabe, se recorta la rotacion.
 
 ==================================================================================================
 ARCHIVOS DEL ADDON
@@ -77,7 +84,14 @@ defecto, A.db.ramaAuto): la pestana con mas puntos; si tiene varias ramas (Feral
 alta = puntos tuyos que su plan tambien pone menos los que tienes y no usa. Se recalcula al cambiar
 talentos y avisa en el chat si cambia. Sin puntos (antes del 10) usa la elegida a mano o la DPS
 propia. Pulsar una rama a mano pone "Rama por talentos" en NO. Se guarda por personaje.
-Dentro de cada rotacion, las habilidades que no conoces (talentos que no tienes) se saltan solas.
+TALENTOS DE CUALQUIER RAMA: cada clase tiene F.talentos ("clave:ancla1,ancla2 ..."; A.conTalentos)
+con las habilidades de talento de las 3 ramas; se meten en todas sus listas (si no estan) delante
+de la primera ancla. Solo tienen tecla las habilidades que conoces (se rehace al aprender o cambiar
+talentos), asi que la rotacion usa los talentos que elijas, sean de la rama que sean. Si aun asi no
+cabe con caza/asistir/raciales, se quitan de la rotacion las de menos prioridad (guardando el
+relleno del final) y avisa en el chat. Nuevas: Ultima resistencia (guerrero), Choque sagrado
+ofensivo (paladin). Druida y sacerdote ya llevaban todas las de sus ramas (las de otras ramas
+sacarian de la forma).
 Opciones: iniciar combate (solo PVE/PVP), cooldowns, raciales, talentos automaticos, reserva de
 mana, multidisparo (cazador), aspecto del guepardo (cazador en Leveo, SI por defecto), tecla
 activar/pausar (F8), "Caza de mision..." (Leveo). Panel derecho: rotacion en uso (+ asistir).

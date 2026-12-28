@@ -214,6 +214,29 @@ function A.armaDistancia()
   return true
 end
 
+-- Habilidades de talento de CUALQUIER rama: cada "clave:ancla1,ancla2" se mete en la lista (si
+-- no esta) delante de la primera ancla que haya; sin ancla, delante de la ultima entrada (el
+-- relleno). Como solo tienen tecla las habilidades que conoces, una rotacion lleva todos los
+-- talentos que pueda tener la clase y usa los que hayas elegido, sean de la rama que sean.
+function A.conTalentos(texto, extras)
+  if not extras or extras == "" then return texto end
+  local t, esta = {}, {}
+  for k in texto:gmatch("%a+") do t[#t + 1] = k; esta[k] = true end
+  for tok in extras:gmatch("%S+") do
+    local k, anclas = tok:match("^(%a+):?([%a,]*)$")
+    if k and not esta[k] then
+      local pos
+      for a in anclas:gmatch("%a+") do
+        for i, x in ipairs(t) do if x == a then pos = i break end end
+        if pos then break end
+      end
+      table.insert(t, pos or math.max(#t, 1), k)
+      esta[k] = true
+    end
+  end
+  return table.concat(t, " ")
+end
+
 -- Utilidades comunes
 function A.nombre(id) return (GetSpellInfo(id)) end
 function A.sabe(h) return h and GetSpellInfo(h) ~= nil end
