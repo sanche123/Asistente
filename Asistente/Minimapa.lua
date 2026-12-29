@@ -5,7 +5,7 @@ local _, A = ...
 local b = CreateFrame("Button", "AsistenteBotonMapa", Minimap)
 b:SetWidth(31); b:SetHeight(31)
 b:SetFrameStrata("MEDIUM"); b:SetFrameLevel(8)
-b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+b:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
 b:RegisterForDrag("LeftButton")
 b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
@@ -23,9 +23,10 @@ local function colocar()
   b:ClearAllPoints()
   b:SetPoint("CENTER", Minimap, "CENTER", 80 * math.cos(ang), 80 * math.sin(ang))
 end
--- Gris en pausa, a color activo
+-- Gris en pausa, a color activo; tinte naranja con el AOE activado
 function A.refrescarBotonMapa()
   icono:SetDesaturated(not (A.activo and A.activo()))
+  if A.aoe and A.aoe() then icono:SetVertexColor(1, 0.55, 0.1) else icono:SetVertexColor(1, 1, 1) end
 end
 
 b:SetScript("OnDragStart", function(self)
@@ -39,14 +40,18 @@ b:SetScript("OnDragStart", function(self)
 end)
 b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
 b:SetScript("OnClick", function(_, boton)
-  if boton == "RightButton" then A.alternar() else SlashCmdList.ASISTENTE("") end
+  if boton == "RightButton" then A.alternar()
+  elseif boton == "MiddleButton" then A.alternarAoe()
+  else SlashCmdList.ASISTENTE("") end
 end)
 b:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
   GameTooltip:AddLine("Asistente")
   GameTooltip:AddLine((A.activo and A.activo()) and "|cff00ff00ACTIVO|r" or "|cffff4040EN PAUSA|r")
   GameTooltip:AddLine("Clic izquierdo: abrir la ventana", 1, 1, 1)
+  GameTooltip:AddLine((A.aoe and A.aoe()) and "|cffff9900AOE activado|r" or "AOE desactivado")
   GameTooltip:AddLine("Clic derecho: activar o pausar", 1, 1, 1)
+  GameTooltip:AddLine("Clic central (rueda): AOE si o no", 1, 1, 1)
   GameTooltip:AddLine("Arrastrar: mover", 1, 1, 1)
   GameTooltip:Show()
 end)

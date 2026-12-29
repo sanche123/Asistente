@@ -53,6 +53,9 @@ function A.configurar()
   ClearOverrideBindings(raiz)
   ClearOverrideBindings(duenoTecla)
   SetOverrideBindingClick(duenoTecla, true, A.db.tecla, "AsistenteToggle")
+  if A.db.teclaAoe and A.db.teclaAoe ~= A.db.tecla then
+    SetOverrideBindingClick(duenoTecla, true, A.db.teclaAoe, "AsistenteAoe")
+  end
   if not perfil then
     activo = false
     if A.refrescarBotonMapa then A.refrescarBotonMapa() end
@@ -134,6 +137,19 @@ function A.alternar()
   if A.refrescarVentana then A.refrescarVentana() end
 end
 CreateFrame("Button", "AsistenteToggle", UIParent):SetScript("OnClick", A.alternar)
+
+-- AOE: varios enemigos. No cambia teclas (se puede en combate): las habilidades de area tienen
+-- siempre su boton y con el AOE activado pasan delante de las de un solo objetivo.
+function A.aoe() return A.db and A.db.aoe and true or false end
+function A.alternarAoe()
+  A.db.aoe = not A.db.aoe
+  local t = A.db.aoe and "|cffff9900AOE ACTIVADO|r (varios enemigos)" or "|cffaaaaaaAOE desactivado|r (un objetivo)"
+  A.msg(t)
+  UIErrorsFrame:AddMessage(A.db.aoe and "AOE ACTIVADO" or "AOE desactivado", 1, A.db.aoe and 0.6 or 0.8, A.db.aoe and 0 or 0.8)
+  if A.refrescarBotonMapa then A.refrescarBotonMapa() end
+  if A.refrescarVentana then A.refrescarVentana() end
+end
+CreateFrame("Button", "AsistenteAoe", UIParent):SetScript("OnClick", A.alternarAoe)
 
 -- Cuadro de senal y, a su derecha, una marca fija para que Python lo encuentre
 local function cuadro(x)
@@ -318,7 +334,9 @@ raiz:SetScript("OnEvent", function(_, e, unidad, hechizo)
       if A.db.guepardo == nil then A.db.guepardo = true end
       if A.db.ramaAuto == nil then A.db.ramaAuto = true end -- rama de leveo por talentos
       A.version = GetAddOnMetadata and GetAddOnMetadata("Asistente", "Version") or "?"
-      A.msg(A.version .. " cargado. Escribe /asis para configurar. Activar/pausar: " .. A.db.tecla)
+      if A.db.teclaAoe == nil then A.db.teclaAoe = "F9" end
+      A.msg(A.version .. " cargado. Escribe /asis para configurar. Activar/pausar: " .. A.db.tecla
+        .. ". AOE: " .. A.db.teclaAoe .. (A.db.aoe and " (|cffff9900activado|r)" or ""))
       A.configurar()
     else
       A.programarConfig(0.5) -- SPELLS_CHANGED llega en rafagas: una sola vez al final

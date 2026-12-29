@@ -140,9 +140,17 @@ estado:SetWidth(370); estado:SetJustifyH("LEFT")
 
 local captura = CreateFrame("Frame", nil, v)
 captura:SetAllPoints(); captura:Hide()
-local bTecla = boton(20, -344, 370, "", function(self)
+local campoTecla = "tecla"  -- que tecla se esta eligiendo: activar/pausar o AOE
+local bTecla = boton(20, -344, 180, "", function(self)
   if InCombatLockdown() then return A.msg("no se puede cambiar en combate.") end
-  self:SetText("Pulsa una tecla (Esc cancela)")
+  campoTecla = "tecla"
+  self:SetText("Pulsa una tecla")
+  captura:Show()
+end)
+local bTeclaAoe = boton(210, -344, 190, "", function(self)
+  if InCombatLockdown() then return A.msg("no se puede cambiar en combate.") end
+  campoTecla = "teclaAoe"
+  self:SetText("Pulsa una tecla")
   captura:Show()
 end)
 captura:EnableKeyboard(true)
@@ -151,14 +159,14 @@ captura:SetScript("OnKeyDown", function(self, k)
   if k:match("NUMPAD") then return A.msg("el teclado numerico lo usan las habilidades.") end
   self:Hide()
   if k ~= "ESCAPE" then
-    A.db.tecla = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
+    A.db[campoTecla] = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
       .. (IsShiftKeyDown() and "SHIFT-" or "") .. k
     A.configurar()
   end
   refrescar()
 end)
 boton(210, -316, 190, "Activar/Pausar", A.alternar)
-local bArea = boton(210, -288, 190, "", function() A.db.area = not A.db.area; refrescar() end)
+local bArea = boton(210, -288, 190, "", function() A.alternarAoe() end)
 
 local bMana = boton(20, -316, 180, "", function()
   A.db.reserva = (A.db.reserva + 10) % 70
@@ -234,12 +242,13 @@ function refrescar()
   bTal:SetText("Talentos automaticos: " .. (A.db.autoTalentos and "SI" or "NO"))
   bRac:SetText("Raciales: " .. (A.db.raciales and "SI" or "NO"))
   bMana:SetText("Reserva de mana: " .. A.db.reserva .. "%")
-  bTecla:SetText("Tecla activar/pausar: " .. A.db.tecla)
-  bArea:SetText("Multidisparo: " .. (A.db.area and "SI" or "NO"))
-  mostrarSi(bArea, A.clase() == "HUNTER")
+  bTecla:SetText("Pausa: " .. A.db.tecla)
+  bTeclaAoe:SetText("Tecla AOE: " .. (A.db.teclaAoe or "-"))
+  bArea:SetText("AOE (varios enemigos): " .. (A.db.aoe and "|cffff9900SI|r" or "NO"))
   local hay = A.perfiles[clase[1]] and A.perfiles[clase[1]][A.indice()]
   estado:SetText((hay and "|cff00ff00Rotacion disponible|r" or "|cffff4040Sin rotacion todavia|r")
-    .. "  -  " .. ((A.activo and A.activo()) and "ACTIVO" or "EN PAUSA"))
+    .. "  -  " .. ((A.activo and A.activo()) and "ACTIVO" or "EN PAUSA")
+    .. (A.aoe() and "  -  |cffff9900AOE|r" or ""))
   mostrar(clase, vistaSpec or A.indice())
 end
 A.refrescarVentana = function() if v:IsShown() then refrescar() end end
@@ -253,6 +262,7 @@ SlashCmdList.ASISTENTE = function(cmd)
   end
   if cmd == "boton" then return A.alternarBotonMapa() end
   if cmd == "caza" then return A.abrirCaza() end
+  if cmd == "aoe" then return A.alternarAoe() end
   if cmd == "ver" then A.ver = not A.ver; return A.msg("diagnostico " .. (A.ver and "SI" or "NO")) end
   vistaSpec = nil
   refrescar()

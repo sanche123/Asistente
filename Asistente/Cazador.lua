@@ -126,8 +126,11 @@ h("explosivo", 53301, "Disparo explosivo", function(r) return enRango(r.h) and n
 h("negra", 3674, "Flecha negra", function(r) return A.hayMana() and enRango(r.h) and not mio(r.h) end)
 h("quimera", 53209, "Disparo de quimera", function(r) return enRango(r.h) end)
 h("certero", 19434, "Disparo de punteria", function(r) return A.hayMana() and enRango(r.h) end)
-h("multi", 2643, "Multidisparo (si esta activado)", function(r)
-  return A.db.area and A.hayMana() and enRango(r.h) end)
+h("multi", 2643, "AOE: Multidisparo", function(r)
+  return A.aoe() and A.hayMana() and enRango(r.h) end)
+-- AOE: Trampa explosiva a tus pies cuando los tienes encima
+h("trampaE", 13813, "AOE: Trampa explosiva (enemigos a melee)", function()
+  return A.aoe() and combate() and mele() end, { libre = true })
 h("arcano", 3044, "Disparo arcano", function(r) return A.hayMana() and enRango(r.h) end)
 h("firme", 56641, "Disparo firme (relleno)", function(r)
   return enRango(r.h) and GetUnitSpeed("player") == 0 end, { repetir = true })
@@ -155,15 +158,15 @@ A.sinBloqueo[CAT.firme.h or ""] = true
 
 local BASE = "halcon dracohalcon mono vibora sanar auto "
 -- Leveo: guepardo delante y la marca antes del disparo automatico
-local LEVEO = "mascota guepardo halcon dracohalcon mono vibora sanar marca auto mortal matar viperinaLv serpiente intimidar colera rapido certero multi arcano firme atacar mangosta raptor"
+local LEVEO = "mascota guepardo halcon dracohalcon mono vibora sanar marca auto mortal matar viperinaLv serpiente intimidar colera rapido certero arcano firme atacar mangosta raptor"
 local MODOS = {
   PVE = {
-    BASE .. "marca colera rapido mortal matar serpiente multi arcano firme atacar mangosta raptor",
+    BASE .. "marca colera rapido mortal matar serpiente arcano firme atacar mangosta raptor",
     BASE .. "marca rapido mortal matar serpiente quimera certero silencio arcano firme atacar mangosta raptor",
-    BASE .. "marca rapido mortal matar explosivo negra serpiente certero multi firme atacar mangosta raptor",
+    BASE .. "marca rapido mortal matar explosivo negra serpiente certero firme atacar mangosta raptor",
   },
   PVP = {
-    BASE .. "marca intimidar colera alas conmocion mortal matar viperina serpiente arcano multi firme atacar mangosta raptor",
+    BASE .. "marca intimidar colera alas conmocion mortal matar viperina serpiente arcano firme atacar mangosta raptor",
     BASE .. "marca silencio dispersar alas conmocion mortal quimera certero matar serpiente arcano rapido firme atacar mangosta raptor",
     BASE .. "marca dispersar alas conmocion mortal explosivo negra matar viperina serpiente certero firme atacar mangosta raptor",
   },
@@ -181,6 +184,9 @@ local function lista(s)
   -- Talentos de cualquier rama (solo ocupan tecla si los tienes)
   texto = A.conTalentos(texto, "intimidar:mortal colera:mortal silencio:mortal explosivo:matar,serpiente "
     .. "negra:matar,serpiente quimera:certero,arcano,firme certero:multi,arcano,firme")
+  -- AOE: Multidisparo y trampa delante de los disparos de un objetivo
+  texto = A.conTalentos(texto, A.listaAoe("trampaE multi",
+    "matar,viperinaLv,serpiente,explosivo,negra,quimera,certero,arcano,firme,atacar"))
   for k in texto:gmatch("%a+") do
     local r = CAT[k]
     local dh = sabe(N(61846))

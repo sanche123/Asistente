@@ -46,6 +46,10 @@ do
   h("sombraLv", 34433, "Ente de las sombras bajo 50% de mana", function()
     return P.pelea() and A.mana() < 0.5 and P.rango({ h = N(589) }) end)
   F.buff("abrazo", 15286, "Abrazo vampirico")
+  cast(F, "abrasar", 48045, "AOE: Abrasamiento mental", function() return A.aoe() end)
+  h("aoeNova", 15237, "AOE: Nova sagrada (sin forma de las sombras, enemigos a 10 m)", function()
+    return A.aoe() and sinSombra() and P.pelea() and CheckInteractDistance("target", 3) end)
+  F.aoe = A.listaAoe("abrasar aoeNova", "explosion,muerte,sombraLv,sombraente,tortura,castigo,varita")
   F.talentos = "abrazo:escudo,dolor toque:plaga,explosion,dolor tortura:castigo,varita "
     .. "silencio:dolor dispersion:dolor"
   varita(F)
@@ -83,6 +87,19 @@ do
   F.golpe("cortar", 57994, "Cizalla de viento al que lanza", function() return P.casteando() end)
   h("maestria", 16166, "Maestria elemental (cooldowns)", function() return P.fuerte() end, { libre = false })
   F.ataque()
+  -- AOE: Totem de magma a tus pies (si el de fuego no es ya el de magma), Nova de fuego (sale
+  -- del totem de fuego), Relampago en cadena (instantaneo con 5 Voragine)
+  local function totemFuego() local hay, nombre = GetTotemInfo(1); return hay and nombre or nil end
+  F.h("magma", 8190, "AOE: Totem de magma (enemigos a 10 m)", function(r)
+    local t = totemFuego()
+    return A.aoe() and P.pelea() and CheckInteractDistance("target", 3)
+      and not (t and t:find(r.h, 1, true)) end, { libre = true })
+  h("novaF", 1535, "AOE: Nova de fuego (con totem de fuego)", function()
+    return A.aoe() and totemFuego() and CheckInteractDistance("target", 3) end)
+  F.golpe("aoeTrueno", 51490, "AOE: Tormenta", function() return A.aoe() and CheckInteractDistance("target", 3) end)
+  cast(F, "aoeCadena", 421, "AOE: Relampago en cadena", function()
+    return A.aoe() and (not F.cerca() or P.stacks(N(53817)) >= 5) end)
+  F.aoe = A.listaAoe("magma novaF aoeTrueno aoeCadena", "flameo,lava,tormenta,lavalash,terrestre,cadena,rayoM,rayo,atacar")
   F.talentos = "maestria:flameo,lava,rayo rabia:flameo,tormenta espiritu:flameo,tormenta "
     .. "trueno:terrestre,cadena,rayo,rayoM tormenta:lavalash,terrestre,rayoM,rayo "
     .. "lavalash:terrestre,rayoM,rayo"
@@ -202,11 +219,20 @@ do
   varita(F)
 
   F.detener()
+  local function cerca() return P.pelea() and CheckInteractDistance("target", 3) end
+  h("aoeNova", 122, "AOE: Nova de escarcha", function() return A.aoe() and cerca() and not congelado() end)
+  h("aliento", 31661, "AOE: Aliento de dragon", function() return A.aoe() and cerca() end)
+  h("ondaE", 11113, "AOE: Ola explosiva", function() return A.aoe() and cerca() end)
+  h("aoeCono", 120, "AOE: Cono de frio", function() return A.aoe() and cerca() end)
+  F.golpe("aoeBomba", 44457, "AOE: Bomba viva", function(r) return A.aoe() and not P.mio(r.h) end)
+  h("explosionA", 1449, "AOE: Deflagracion arcana (enemigos a 10 m)", function()
+    return A.aoe() and cerca() and A.mana() > 0.1 end)
   local DANO = "piro,bomba,congelar,lanzaC,lanza,remate,arcano,misiles,barrera,bola,rayoescarcha,scorch,explosion"
   F.talentos = "barrerah:" .. DANO .. " elemental:" .. DANO .. " poder:" .. DANO .. " combustion:" .. DANO
     .. " venas:" .. DANO .. " piro:bomba,bola,rayoescarcha,arcano,misiles,explosion"
     .. " bomba:bola,rayoescarcha,arcano,misiles,explosion congelar:lanza,rayoescarcha,bola,arcano"
     .. " barrera:misiles,bola,rayoescarcha"
+  F.aoe = A.listaAoe("aoeNova aliento ondaE aoeCono aoeBomba explosionA", DANO .. ",varita")
   local BASE = "detener molten mageA hielo brillo bloque evoca contra "
   local MODOS = {
     PVE = { BASE .. "poder imagen bomba arcano misiles barrera varita",
@@ -256,6 +282,8 @@ do
   varita(F)
 
   F.detener()
+  cast(F, "semilla", 27243, "AOE: Semilla de corrupcion", function(r) return A.aoe() and not P.mio(r.h) end)
+  F.aoe = A.listaAoe("semilla", "corrupcion,agonia,elementos,lenguas,inmolar,inestable,haunt,conflagrar,caos,incinerar,sombra,drenaralma,varita")
   local DOT = "corrupcion,agonia,elementos,inmolar,sombra,incinerar"
   F.talentos = "metamorfosis:" .. DOT .. " empoderar:" .. DOT .. " inestable:inmolar,drenaralma,sombra,incinerar "
     .. "haunt:inmolar,drenaralma,sombra,incinerar conflagrar:caos,incinerar,sombra caos:incinerar,sombra"
@@ -323,6 +351,14 @@ do
   h("enfurecer", 5229, "Enfurecer si falta ira", function()
     return oso() and P.pelea() and UnitPower("player", 1) < 20 end, { libre = true })
   h("cargaO", 16979, "Carga feral (oso) a distancia", o(function() return P.pelea() and not F.cerca() end))
+  h("barridoG", 62078, "AOE: Vapuleo (felino)", function() return A.aoe() and gato() and F.pegado() end)
+  h("aoeBarrido", 779, "AOE: Vapuleo (oso)", function() return A.aoe() and oso() and F.pegado() end)
+  h("aoeRugido", 99, "AOE: Rugido desmoralizador", function(r) return A.aoe() and oso() and F.pegado() and not P.mio(r.h) end)
+  h("lluviaA", 48505, "AOE: Lluvia de estrellas", function() return A.aoe() and not enFeral() and P.pelea() end)
+  h("tifonA", 61384, "AOE: Tifon (enemigos cerca)", function()
+    return A.aoe() and not enFeral() and P.pelea() and CheckInteractDistance("target", 3) end)
+  F.aoe = A.listaAoe("barridoG aoeBarrido aoeRugido lluviaA tifonA",
+    "rajarLv,rajar,mordisco,rastrillo,mangle,garra,mangleO,lacerar,barrido,rugidoO,maul,ff,enjambre,luna,fuego,ira,atacar")
   h("fff", 16857, "Fuego feerico (feral)", function(r) return enFeral() and P.rango(r) and not P.mio(r.h) end)
   h("maul", 6807, "Vapulear", o(function() return UnitPower("player", 1) >= 30 end))
   h("gruni", 6795, "Gruñido", function(r) return oso() and P.rango(r) and UnitExists("targettarget")

@@ -28,7 +28,17 @@ do
   F.golpe("sanguinaria", 23881, "Sed de sangre")
   -- Golpe heroico y Hendidura van en el siguiente golpe: nunca los dos a la vez
   local function enCola() return IsCurrentSpell(N(78) or "") or IsCurrentSpell(N(845) or "") end
-  h("golpe", 78, "Golpe heroico (gasta rabia)", function() return F.mele() and rabia() >= 50 and not enCola() end)
+  h("golpe", 78, "Golpe heroico (gasta rabia; con AOE, Hendidura)", function()
+    return F.mele() and rabia() >= 50 and not enCola() and not (A.aoe() and sabe(N(845))) end)
+  -- AOE (activado a mano): sin contar enemigos, pegado a ellos
+  h("aoeBarrido", 12328, "AOE: Golpes de barrido", function() return A.aoe() and F.pegado() end)
+  h("aoeFilo", 46924, "AOE: Filotormenta", function() return A.aoe() and F.pegado() end)
+  h("aoeOnda", 46968, "AOE: Ola de choque", function() return A.aoe() and F.pegado() end)
+  h("aoeTrueno", 6343, "AOE: Atronar", function() return A.aoe() and F.pegado() end)
+  h("aoeTorbellino", 1680, "AOE: Torbellino", function() return A.aoe() and F.pegado() end)
+  h("aoeHendidura", 845, "AOE: Hendidura", function() return A.aoe() and F.mele() and rabia() >= 20 and not enCola() end)
+  F.aoe = A.listaAoe("aoeBarrido aoeFilo aoeOnda aoeTrueno aoeTorbellino aoeHendidura",
+    "rendlv,rend,mortal,sanguinaria,sobrepoder,choque,revancha,devastar,torbellino,embate,trueno,truenolv,hendidura,golpe,atacar")
   h("hendidura", 845, "Hendidura con 2+ enemigos pegandote", function()
     return F.mele() and rabia() >= 40 and A.cuantosMele() >= 2 and not enCola() end)
   h("trueno", 6343, "Atronar (pegado al enemigo)", function(r) return F.pegado() and not P.mio(r.h) end)
@@ -130,6 +140,12 @@ do
   h("manos", 633, "Imposicion de manos propia bajo 15%", function()
     return P.pelea() and P.vida("player") < 0.15 end, { libre = true, unidad = "player" })
   F.golpe("choqueS", 20473, "Choque sagrado (ofensivo)", function() return A.mana() > 0.3 end)
+  h("aoeConsagracion", 26573, "AOE: Consagracion", function() return A.aoe() and F.pegado() and A.mana() > 0.15 end)
+  h("aoeTormenta", 53385, "AOE: Tormenta divina", function() return A.aoe() and F.pegado() end)
+  F.golpe("aoeHonrado", 53595, "AOE: Martillo del honrado", function() return A.aoe() end)
+  F.golpe("aoeVengador", 31935, "AOE: Escudo del vengador", function() return A.aoe() end)
+  F.aoe = A.listaAoe("aoeConsagracion aoeTormenta aoeHonrado aoeVengador",
+    "sabiduria,juicio,cruzado,tormenta,exorcismo,choqueS,consagracion,escudorect,escudosag,vengador,honrado,ira,atacar")
   F.talentos = "cruzado:juicio,exorcismo,consagracion,ira tormenta:exorcismo,consagracion,ira "
     .. "choqueS:exorcismo,consagracion,ira vengador:juicio,cruzado escudosag:consagracion,ira "
     .. "honrado:consagracion,ira furiav:juicio,cruzado"
@@ -238,6 +254,10 @@ do
   veneno("venenoa", 1, INST, MORT, "Veneno en la mano derecha (instantaneo)")
   veneno("venenob", 2, MORT, INST, "Veneno en la mano izquierda (mortal)")
   h("matanza", 51690, "Racha asesina (cooldowns)", function() return P.fuerte() and F.mele() end)
+  h("aoeFlurry", 13877, "AOE: Rafaga de cuchillas", function() return A.aoe() and F.mele() end)
+  h("abanico", 51723, "AOE: Abanico de cuchillos", function() return A.aoe() and F.pegado() end)
+  F.aoe = A.listaAoe("aoeFlurry abanico",
+    "desgarrar,envenenar,eviscerar,riposte,mutilar,hemorragia,siniestro,punalada,atacar")
   F.talentos = "flurry:tajar adrenalina:tajar matanza:tajar paso:tajar riposte:siniestro,hemorragia,mutilar "
     .. "mutilar:siniestro,hemorragia,punalada hemorragia:siniestro,punalada"
 
@@ -280,6 +300,12 @@ do
   h("hervorLv", 48721, "Hervor de sangre con 2+ enemigos encima", function()
     return F.pegado() and A.cuantosMele() >= 2 and enfermo() end)
   F.golpe("runico", 56815, "Golpe runico")
+  F.golpe("aoePestilencia", 50842, "AOE: Pestilencia (con las dos enfermedades)", function()
+    return A.aoe() and enfermo() end)
+  F.golpe("aoeAullido", 49184, "AOE: Aullido helado", function() return A.aoe() end)
+  h("aoeHervor", 48721, "AOE: Hervor de sangre", function() return A.aoe() and F.pegado() end)
+  F.aoe = A.listaAoe("aoePestilencia aoeAullido aoeHervor",
+    "muerte,corazon,azote,aniquilar,aullido,golpescarcha,runico,golpesangre,espiral,hervor,atacar")
   F.talentos = "huesos:toque,plaga vampirica:toque,plaga armadura:toque,plaga gargola:toque,plaga "
     .. "corazon:golpescarcha,golpesangre,espiral azote:golpescarcha,golpesangre,espiral "
     .. "aniquilar:golpescarcha,golpesangre,espiral aullido:golpescarcha,golpesangre,espiral "

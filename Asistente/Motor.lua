@@ -224,6 +224,7 @@ function A.fabrica(cfg)
         texto = modos[A.db.modo][s] or modos[A.db.modo][1]
       end
       texto = A.conTalentos(texto, F.talentos)
+      texto = A.conTalentos(texto, F.aoe) -- habilidades de area: con el AOE activado van delante
       -- Solo lo que conoces ocupa tecla (se rehace al aprender hechizos o cambiar talentos)
       local t = {}
       for k in texto:gmatch("%a+") do

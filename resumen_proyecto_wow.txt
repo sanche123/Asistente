@@ -1,5 +1,5 @@
 PROYECTO "ASISTENTE" - WoW 3.3.5a de Last Havens (https://lasthavens.com)
-Los administradores dieron permiso para automatizar. Actualizado: 28-dic-2026 (version 1.0.8).
+Los administradores dieron permiso para automatizar. Actualizado: 28-dic-2026 (version 1.0.10).
 Repositorio publico: https://github.com/sanche123/Asistente
 Descarga directa (siempre la ultima): https://github.com/sanche123/Asistente/releases/latest/download/Asistente.exe
 
@@ -55,6 +55,8 @@ VERSIONES
 1.0.8 (28-dic) el lector se queda con la ventana del juego y, si no esta al frente, le manda las
       teclas directamente (PostMessage). Talentos de cualquier rama en todas las clases; solo
       ocupan tecla las habilidades que conoces; si no cabe, se recorta la rotacion.
+1.0.9 (28-dic) igual que 1.0.8 (el tag v1.0.8 quedo en un commit que solo tenia el zip).
+1.0.10 (28-dic) modo AOE (tecla F9, /asis aoe, clic central del minimapa, boton en /asis).
 
 ==================================================================================================
 ARCHIVOS DEL ADDON
@@ -93,9 +95,9 @@ relleno del final) y avisa en el chat. Nuevas: Ultima resistencia (guerrero), Ch
 ofensivo (paladin). Druida y sacerdote ya llevaban todas las de sus ramas (las de otras ramas
 sacarian de la forma).
 Opciones: iniciar combate (solo PVE/PVP), cooldowns, raciales, talentos automaticos, reserva de
-mana, multidisparo (cazador), aspecto del guepardo (cazador en Leveo, SI por defecto), tecla
+mana, AOE (sustituye a la antigua opcion "Multidisparo" del cazador), aspecto del guepardo (cazador en Leveo, SI por defecto), tecla
 activar/pausar (F8), "Caza de mision..." (Leveo). Panel derecho: rotacion en uso (+ asistir).
-Minimapa: clic der. activa/pausa, arrastrar mueve, gris = pausa. Comandos: /asis boton (oculta el
+Minimapa: clic der. activa/pausa, clic central AOE, arrastrar mueve, gris = pausa, naranja = AOE. Comandos: /asis boton (oculta el
 boton), /asis caza (ventana de caza), /asis ver (dice en el chat que pide), /asis ids (IDs malos).
 Al entrar: "Asistente: X.Y.Z cargado. Escribe /asis...".
 
@@ -117,6 +119,22 @@ PELEA
   de ti" no bloquean hechizos. Cuerpo a cuerpo: alcance real con varios golpes por clase.
 - Bajo la reserva de mana, sacerdote/mago/brujo con varita usan la varita.
 - Hibridos se curan solos (bajo 35%).
+- MODO AOE (A.db.aoe, NO por defecto; tecla A.db.teclaAoe = F9, /asis aoe, clic central del
+  minimapa, boton "AOE" en /asis; aviso en el chat y en pantalla). Se puede cambiar EN COMBATE: no
+  toca teclas. Las habilidades de area (claves aoe*, F.aoe con A.listaAoe) tienen siempre boton (si
+  las conoces) y su condicion exige A.aoe(); van delante de la primera habilidad de dano de la
+  lista. Con AOE: Golpe heroico cede a Hendidura. Sin contar enemigos (lo decides tu).
+  Guerrero: Barrido, Filotormenta, Ola de choque, Atronar, Torbellino, Hendidura.
+  Paladin: Consagracion, Tormenta divina, Martillo del honrado, Escudo del vengador.
+  Cazador: Multidisparo (solo con AOE), Trampa explosiva con enemigos a melee.
+  Picaro: Rafaga de cuchillas, Abanico de cuchillos. DK: Pestilencia, Aullido helado, Hervor.
+  Sacerdote: Abrasamiento mental, Nova sagrada (sin forma de sombras). Chaman: Totem de magma,
+  Nova de fuego, Tormenta, Relampago en cadena. Mago: Nova, Aliento de dragon, Ola explosiva,
+  Cono de frio, Bomba viva, Deflagracion arcana. Brujo: Semilla de corrupcion. Druida: Vapuleo
+  felino y de oso, Rugido, Lluvia de estrellas, Tifon.
+  Fuera: hechizos que se colocan en el suelo con el raton (Ventisca, Lluvia de fuego, Muerte y
+  descomposicion, Huracan, Descarga de flechas, Fogonazo) y Llamas infernales (dana al brujo).
+- A.conTalentos: cada clave va delante de la PRIMERA entrada de la lista que sea una de sus anclas.
 - DISTANCIA A MELEE (Motor: A.aMele, F.mele, F.pegado): primer golpe cuerpo a cuerpo de la clase;
   si no sabe ninguno, el alcance de "Atacar"; solo si el cliente no contesta, la distancia de duelo
   (~10 m; antes se iba directo a ella: paladin/chaman de nivel bajo y sanadores tiraban cosas a 9 m).
