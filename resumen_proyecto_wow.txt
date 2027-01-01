@@ -1,5 +1,5 @@
 PROYECTO "ASISTENTE" - WoW 3.3.5a de Last Havens (https://lasthavens.com)
-Los administradores dieron permiso para automatizar. Actualizado: 28-dic-2026 (version 1.0.10).
+Los administradores dieron permiso para automatizar. Actualizado: 01-ene-2027 (version 1.0.11).
 Repositorio publico: https://github.com/sanche123/Asistente
 Descarga directa (siempre la ultima): https://github.com/sanche123/Asistente/releases/latest/download/Asistente.exe
 
@@ -8,9 +8,10 @@ QUE ES
 ==================================================================================================
 Addon Lua (carpeta Asistente/) + lector de teclas en Python (asistente.py, solo Windows).
 El addon decide que hacer y pinta un cuadro de 14x14 px arriba a la izquierda (marca rosa fija a
-su derecha). Python busca la marca en la ventana del frente y, al encontrarla, SE QUEDA con esa ventana (el
+su derecha). Python busca la marca (primero en la esquina de arriba a la izquierda, luego en toda la ventana)
+en la ventana del frente y, al encontrarla, SE QUEDA con esa ventana (el
 juego): lee el color del cuadro y pulsa la tecla. Juego al frente: SendInput propio (enciende Bloq
-Num). Juego visible pero NO al frente (clic en un video en la otra pantalla): PostMessage a su
+Num; si tienes Shift/Ctrl/Alt pulsados a mano, espera a que los sueltes). Juego visible pero NO al frente (clic en un video en la otra pantalla): PostMessage a su
 ventana (hija Chrome_RenderWidgetHostHWND si es Chromium/Electron); Shift/Ctrl/Alt marcados con
 AttachThreadInput + SetKeyboardState mientras procesa. Nunca manda teclas a otra ventana. Si el
 juego esta tapado o minimizado no ve la marca y no hace nada. La consola marca "(fondo)".
@@ -57,6 +58,10 @@ VERSIONES
       ocupan tecla las habilidades que conoces; si no cabe, se recorta la rotacion.
 1.0.9 (28-dic) igual que 1.0.8 (el tag v1.0.8 quedo en un commit que solo tenia el zip).
 1.0.10 (28-dic) modo AOE (tecla F9, /asis aoe, clic central del minimapa, boton en /asis).
+1.0.11 (01-ene) revision general: sin esperar al GCD (habilidades fuera del GCD al momento),
+      caza con movimiento natural (giro a los dos lados, destinos al azar, estima en cuevas),
+      comer/beber, cargar de la mision, evitar elites, parar al morir o sin enemigos 3 min,
+      raciales de la Alianza, lector mas ligero y atento a Shift/Ctrl/Alt pulsados a mano.
 
 ==================================================================================================
 ARCHIVOS DEL ADDON
@@ -73,7 +78,8 @@ TECLAS (29, solo teclado numerico; mismo orden en Nucleo.lua y asistente.py)
 num0-9, num* - + . /, Shift+num* - + /, Ctrl+num* / ., Ctrl+Shift+num* /, Alt+num* - + . /.
 Prohibidas (vienen del navegador): Ctrl+numero (pestanas), Ctrl+mas/menos/0 (zoom), teclas F.
 Solo hay botones para la lista en uso: rotacion + 1 asistir al foco (Leveo DPS) + 1 racial.
-Maximo: 22+1+1 = 24 (cazador Leveo Bestias); con caza 22+6+1 = 29 (cazador Leveo, justo).
+Solo tienen tecla las habilidades que conoces. Con caza: rotacion + 7 + raciales; si no cabe se
+recortan las de menos prioridad de la rotacion (nunca caza ni raciales).
 Sanadores: 5 botones "/focus" + 1 por cura sobre el foco + rellenos (pisa tu foco).
 
 ==================================================================================================
@@ -113,7 +119,9 @@ PELEA
   un aliado en combate que ataca a un enemigo en combate y ese enemigo esta a tu alcance (tabla
   RANGO por clase en Clases.lua), 1 s despues "/target focustarget" y empieza la rotacion. Si el
   foco cambia de enemigo se repite; si eliges otro a mano se respeta hasta que el foco cambie.
-- No actua: comiendo/bebiendo, sigilo fuera de combate, lobo fantasmal, forma de viaje, taxi,
+- Sin esperar al tiempo global (GCD): A.listo ya descarta lo que lo usa, asi que Golpe heroico,
+  Rabia sangrienta, Orden de matar, cortes de hechizo y cooldowns salen en cuanto estan listos.
+- No actua: comiendo/bebiendo (salvo la caza con vida y mana llenos: se levanta), sigilo fuera de combate, lobo fantasmal, forma de viaje, taxi,
   montado, casteando, escribiendo. Anti-spam: misma orden 1.5 s, otra 0.4 s.
 - Clases a distancia: /stopattack si estas lejos. "Estas demasiado lejos" y "debe estar delante
   de ti" no bloquean hechizos. Cuerpo a cuerpo: alcance real con varios golpes por clase.
@@ -199,40 +207,49 @@ OTROS
   Picaro: venenos de las bolsas. Druida: Oso temible desde el 40. Brujo: Piel de demonio antes
   del 20. Leveo: sacerdote abre con Explosion mental (o Punicion); mago remata con Explosion de
   fuego (<25%); picaro/gato rematan con 2+ puntos bajo 30% (sin Desgarrar).
-RACIALES (solo Horda; antes de la rotacion; SI por defecto)
+RACIALES (antes de la rotacion; SI por defecto)
   Orco Furia sangrienta / Trol Rabiar: pelea dura (jugador, elite, +2 niveles o vas perdiendo).
   Tauren Pisoton: cuerpo a cuerpo, para cortar un hechizo o con tu vida bajo 35%.
   No-muerto Voluntad de los Renegados: si pierdes el control (miedo, hechizo, sueno).
   Elfo de sangre Torrente arcano: cortar un hechizo a 8 m o recurso bajo 40%.
+  Alianza: Humano Cada hombre por si mismo (sin control); Enano Forma de piedra (vida <40% o
+  veneno/enfermedad); Draenei Ofrenda de los naaru (vida <50%). Pisoton de los sanadores: A.aMele.
 
 ==================================================================================================
 CAZA DE MISION (solo Leveo; boton "Caza de mision..." en /asis o /asis caza)
 ==================================================================================================
 Tu aceptas la mision y vas a la zona. Hasta 3 filas: enemigo (nombre o parte, sin importar
 mayusculas; "Poner mi objetivo" lo copia), cantidad y objeto opcional (con objeto cuenta los de
-las bolsas, sin el las muertes). "Empezar la caza" activa la rotacion si estaba en pausa, activa
-"clic para moverse" (autoInteract) y despojar automatico (los restaura al parar; si el cliente no
-tiene autoInteract, avisa y sigue sin "ir al objetivo"). La ventana queda fija mientras caza.
-6 teclas extra (sin asistir al foco): buscar (/cleartarget + /target nombre, rota filas),
-tab (/targetenemy y luego /target [target=pettarget,harm,nodead]), interactuar (INTERACTTARGET:
-corre al objetivo, ataca, despoja, gira hacia el), parar (MOVEBACKWARD: corta carreras y el
-correr automatico), correr (TOGGLEAUTORUN) y girar (TURNLEFT, mantenida).
+las bolsas, sin el las muertes). "De la mision": rellena las filas con la mision seleccionada en
+el registro (L): "X asesinado: a/b" -> enemigo X (quita asesinado/muerto/slain...); "Objeto: a/b"
+-> objeto (el enemigo lo escribes tu). Esas filas toman el progreso del propio registro (cuenta
+muertes en grupo); la mision se busca por titulo. "Empezar la caza" activa la rotacion si estaba
+en pausa, activa "clic para moverse" (autoInteract) y despojar automatico (los restaura al parar;
+si el cliente no tiene autoInteract, avisa y sigue sin "ir al objetivo"). Ventana fija mientras caza.
+7 teclas extra (sin asistir al foco): buscar (/cleartarget + /target nombre, rota filas; tambien
+/use comida y bebida), tab (/targetenemy y luego /target [target=pettarget,harm,nodead]),
+interactuar (INTERACTTARGET), parar (MOVEBACKWARD), correr (TOGGLEAUTORUN), girar (TURNLEFT) y
+girarD (TURNRIGHT), las dos mantenidas (R = 6). Si no caben, se recorta la rotacion.
 Orden de decision:
-  1. Despojar cadaver propio (3 intentos, 30 s), SOLO sin peligro (ni tu ni la mascota en combate
-     ni golpeados hace <3 s); si hay peligro, primero se matan los atacantes.
-  2. Objetivo valido (de la lista, vivo, no de otro jugador; o cualquiera que te pegue a ti o a la
-     mascota): deja de patrullar, se aprueba y se acerca si no esta a tiro. Guerrero con la Carga
-     lista: carga en vez de correr. "Debe estar delante de ti": gira hacia el con interactuar
-     (+ parar los de distancia; sin clic para moverse, media vuelta). Si interactuar no mueve al
-     personaje en 3 intentos, avisa y deja de usarlo (la rotacion sigue).
-  3. Peligro: corta la carrera y busca al atacante (tab); cada 4 tabs sin exito, 1/4 de vuelta.
-  4. Descansar si vida <55% o mana <35%.
+  1. Despojar cadaver propio (3 intentos, 30 s), SOLO sin peligro; si hay peligro, primero los atacantes.
+  2. Objetivo valido (de la lista, vivo, no de otro jugador, y no elite/jefe de 2+ niveles mas
+     salvo que te ataque: avisa una vez y lo deja; o cualquiera que te pegue a ti o a la mascota):
+     deja de patrullar, se aprueba y se acerca si no esta a tiro. Guerrero con la Carga lista:
+     carga. "Debe estar delante de ti": gira con interactuar. Interactuar sin mover 3 veces: avisa.
+  3. Peligro: corta la carrera y busca al atacante (tab); cada 4 tabs, 1/4 de vuelta a un lado al azar.
+  4. Descansar: empieza con vida <55% o mana <35% y sigue hasta el 90% de los dos. Come y bebe lo
+     mejor de las bolsas para tu nivel (objetos cuyo hechizo se llama como Comida 433 / Bebida 430).
+     Con vida y mana al 97% se levanta aunque dure la comida.
   5. Buscar; tras 6 busquedas sin suerte, patrulla mientras sigue buscando.
-Patrulla (SI por defecto, radio 10-60 m, 25 por defecto): 6 puntos en circulo alrededor de donde
-empezaste, sentido antihorario. Posicion con GetPlayerMapPosition (x * 1.5 por el aspecto del
-mapa) y GetPlayerFacing; escala metros/mapa medida en tramos rectos con GetUnitSpeed. Solo gira a
-la izquierda: desvios a la derecha <0.7 rad se ignoran, giros >1.2 rad se hacen parado. Atasco:
-salta al siguiente punto y gira. Sin posicion (cuevas, interiores): corre y gira 0.4 s cada 3 s.
+  6. 3 minutos sin pelear ni descansar: para y avisa. Al morir: para. Bolsas llenas: avisa una vez.
+Patrulla (SI por defecto, radio 10-60 m, 25 por defecto): destinos al azar alrededor de donde
+empezaste (cada uno 45-110 grados mas alla en el sentido de la marcha, a 40-100% del radio; el
+sentido cambia a veces). Corriendo corrige el rumbo con giros medidos a izquierda o derecha (180
+grados/s, sin pararse, desvios <0.3 rad se dejan): curvas y tramos rectos. Parado: mira al destino
+y corre. Posicion con GetPlayerMapPosition (x * 1.5) y GetPlayerFacing; escala metros/mapa medida
+en tramos rectos con GetUnitSpeed. Atasco (corre y no avanza): desvio a un lado y otro destino; al
+tercero, al centro. Sin posicion del mapa (cuevas): ESTIMA en metros con orientacion y velocidad.
+Sin orientacion: lazos irregulares. Simulado: con mapa, cueva y muro no pasa del radio.
 Muertes: COMBAT_LOG (dano tuyo o de la mascota + UNIT_DIED). Al terminar: para de correr, aviso
 en pantalla, sonido y chat ("vuelve al NPC"). No va a la zona ni vuelve al NPC.
 Con /asis ver, cada cambio de estado de la caza sale en el chat. Errores de la caza: aviso en rojo

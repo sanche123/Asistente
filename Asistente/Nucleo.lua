@@ -45,9 +45,10 @@ end
 local raiz = CreateFrame("Frame")        -- teclas de habilidades
 local duenoTecla = CreateFrame("Frame")  -- tecla de activar/pausar
 
--- Solo se puede fuera de combate
+-- Solo se puede fuera de combate (en combate queda pendiente para cuando termine)
 function A.configurar()
-  if InCombatLockdown() or not A.db then return end
+  if not A.db then return end
+  if InCombatLockdown() then return A.programarConfig(0.5) end
   local porClase = A.perfiles[A.clase()]
   perfil = porClase and porClase[A.indice()]
   ClearOverrideBindings(raiz)
@@ -69,7 +70,7 @@ function A.configurar()
   -- Si la rotacion no cabe con las teclas de la caza / asistir y las raciales, se recorta ELLA
   -- (las de menos prioridad, guardando el relleno del final), nunca esas teclas.
   local rot = perfil.botones()
-  local extra = (cazando and 6 or (A.puedeAsistir() and 1 or 0)) + #raciales
+  local extra = (cazando and 7 or (A.puedeAsistir() and 1 or 0)) + #raciales
   if A.rolRotacion() ~= "SANADOR" and #rot + extra > #TECLAS and #rot > 2 then
     local fuera = {}
     while #rot + extra > #TECLAS and #rot > 2 do
@@ -81,7 +82,7 @@ function A.configurar()
   end
   for i, d in ipairs(rot) do botonesDef[i] = d end
   if cazando then
-    -- Caza de mision: sus 6 teclas (sin asistir al foco: se caza solo)
+    -- Caza de mision: sus 7 teclas (sin asistir al foco: se caza solo)
     for _, d in ipairs({
       { clave = "buscar", h = "Caza: buscar por nombre", macro = "/cleartarget" },
       { clave = "tab", h = "Caza: enemigo de la mascota o siguiente",
@@ -90,6 +91,7 @@ function A.configurar()
       { clave = "parar", h = "Caza: parar de correr", comando = "MOVEBACKWARD" },
       { clave = "correr", h = "Caza: correr automatico", comando = "TOGGLEAUTORUN" },
       { clave = "girar", h = "Caza: girar a la izquierda (mantenida)", comando = "TURNLEFT" },
+      { clave = "girarD", h = "Caza: girar a la derecha (mantenida)", comando = "TURNRIGHT" },
     }) do
       botonesDef[#botonesDef + 1] = d
       caza[d.clave] = #botonesDef
@@ -211,7 +213,7 @@ raiz:SetScript("OnUpdate", function(_, dt)
     end
     if c and caza[c] and caza[c] <= #TECLAS then
       i = caza[c]
-      if c == "girar" then foco = 6 end -- R = 6: Python mantiene la tecla pulsada mientras se pida
+      if c == "girar" or c == "girarD" then foco = 6 end -- R = 6: Python la mantiene pulsada mientras se pida
     end
     -- Luego asistir al foco; luego las raciales que tocan (cortar, salvarse, pelea dura) y la rotacion
     if not i and asistir() and botonAsistir <= #TECLAS and not bloqueado("Asistir al foco") then i = botonAsistir end
@@ -249,7 +251,7 @@ bolsas:RegisterEvent("BAG_UPDATE")
 bolsas:SetScript("OnEvent", function() if A.clase() == "ROGUE" then A.programarConfig(1) end end)
 
 A.sinBloqueo["Asistir al foco"] = true
-for _, e in ipairs({ "PLAYER_LOGIN", "SPELLS_CHANGED", "PLAYER_REGEN_ENABLED",
+for _, e in ipairs({ "PLAYER_LOGIN", "SPELLS_CHANGED",
   "PLAYER_TALENT_UPDATE", "UNIT_SPELLCAST_SENT", "UI_ERROR_MESSAGE" }) do
   raiz:RegisterEvent(e)
 end
@@ -297,9 +299,9 @@ auto:SetScript("OnEvent", function(_, e)
   if e == "PLAYER_ENTER_COMBAT" then A.intento, A.intentoHasta = UnitGUID("target"), GetTime() + 15 end
 end)
 
-local aviso = CreateFrame("Frame")
-aviso:RegisterEvent("PLAYER_LEVEL_UP")
-aviso:SetScript("OnEvent", function(_, _, nivel)
+local avisoNivel = CreateFrame("Frame")
+avisoNivel:RegisterEvent("PLAYER_LEVEL_UP")
+avisoNivel:SetScript("OnEvent", function(_, _, nivel)
   if nivel < 10 then return end
   local t = A.siguienteTalento()
   if t then A.msg("nivel " .. nivel .. ": talento recomendado para levear: |cffffd100" .. t .. "|r") end

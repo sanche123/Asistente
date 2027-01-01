@@ -2,10 +2,10 @@ local _, A = ...
 -- CAZA DE MISION (solo Leveo). Tu llegas a la zona; el asistente busca los enemigos que
 -- escribiste, los mata con la rotacion de leveo, los despoja y avisa al terminar.
 -- Hasta 3 objetivos: enemigo + cantidad (+ objeto opcional: entonces cuenta el objeto en las bolsas).
--- Usa 6 teclas extra: buscar (/target nombre), siguiente enemigo (/targetenemy),
--- interactuar con el objetivo (con "clic para moverse" corre hasta el y lo ataca o lo despoja),
--- parar (un toque hacia atras: corta la carrera y el correr automatico),
--- correr automatico y girar a la izquierda (esta se mantiene pulsada: senal R = 6).
+-- Usa 7 teclas extra: buscar (/target nombre; tambien comer/beber al descansar), siguiente
+-- enemigo (/targetenemy), interactuar con el objetivo (con "clic para moverse" corre hasta el y lo
+-- ataca o lo despoja), parar (un toque hacia atras: corta la carrera y el correr automatico),
+-- correr automatico y girar a la izquierda / a la derecha (se mantienen pulsadas: senal R = 6).
 
 local C = { activo = false, filas = {}, tocados = {}, muertos = {}, estado = "", patrulla = true, radio = 25 }
 A.caza = C
@@ -13,8 +13,27 @@ for i = 1, 3 do C.filas[i] = { nombre = "", cantidad = 0, objeto = "", hechos = 
 
 local function minus(s) return (s or ""):lower() end
 local function itemsDe(f) return GetItemCount(f.objeto) or 0 end
+-- Filas cargadas del registro de misiones: el progreso sale del propio registro (cuenta tambien
+-- las muertes compartidas en grupo). Se busca la mision por su titulo (los indices cambian).
+local function objetivoMision(f)
+  local m = f.mision
+  if not m then return nil end
+  for q = 1, GetNumQuestLogEntries() do
+    local titulo, _, _, _, cabecera = GetQuestLogTitle(q)
+    if titulo == m.titulo and not cabecera then
+      local texto, _, hecho = GetQuestLogLeaderBoard(m.obj, q)
+      local tiene, total = (texto or ""):match("(%d+)%s*/%s*(%d+)")
+      return tonumber(tiene) or (hecho and f.cantidad or 0), tonumber(total) or f.cantidad, hecho
+    end
+  end
+  return nil -- ya no esta en el registro (entregada o abandonada)
+end
 local function filaLista(f)
   if f.nombre == "" or f.cantidad <= 0 then return true end
+  if f.mision then
+    local tiene, total, hecho = objetivoMision(f)
+    if tiene then return hecho or tiene >= total end
+  end
   if f.objeto ~= "" then return itemsDe(f) >= f.cantidad end
   return f.hechos >= f.cantidad
 end
@@ -31,6 +50,10 @@ local function terminado()
 end
 function C.progreso(f)
   if f.nombre == "" or f.cantidad <= 0 then return "" end
+  if f.mision then
+    local tiene, total = objetivoMision(f)
+    if tiene then return tiene .. "/" .. total end
+  end
   if f.objeto ~= "" then return itemsDe(f) .. "/" .. f.cantidad end
   return f.hechos .. "/" .. f.cantidad
 end
@@ -64,6 +87,7 @@ function C.empezar()
   if not alguna then return A.msg("escribe al menos un enemigo y una cantidad.") end
   if terminado() then return aviso("ya tienes todo lo que pide.") end
   C.tocados, C.muertos, C.intentos, C.sinInteract = {}, {}, 0, false
+  C.ultimaPelea, C.descansando, C.saltados, C.bolsasAvisado = GetTime(), false, {}, false
   C.iniciarPatrulla()
   -- "Clic para moverse" (interactuar = correr hasta el objetivo) y despojar automatico
   if not ponerCVar("autoInteract", "1") then
@@ -85,8 +109,9 @@ function C.empezar()
   A.abrirCaza()
   if C.refrescar then C.refrescar() end
 end
-function C.parar(motivo)
+function C.parar(motivo, yaMismo)
   if not C.activo then return end
+  if yaMismo then C.P.activa = false end
   -- Si esta corriendo en la patrulla, primero un toque de "parar" (lo da decidir) y luego se cierra
   if C.P and C.P.activa and A.activo() and not C.cierre then
     C.cierre = { motivo = motivo }
@@ -120,10 +145,25 @@ log:SetScript("OnEvent", function(_, _, _, ev, origen, _, _, destino, nombre)
     if C.refrescar then C.refrescar() end
   end
 end)
--- Los objetos se cuentan en las bolsas
+-- Los objetos se cuentan en las bolsas (y se avisa una vez si se llenan); al morir, la caza para
+local function huecosLibres()
+  local n = 0
+  for b = 0, 4 do n = n + (GetContainerNumFreeSlots(b) or 0) end
+  return n
+end
 local bolsas = CreateFrame("Frame")
 bolsas:RegisterEvent("BAG_UPDATE")
-bolsas:SetScript("OnEvent", function() if C.activo and C.refrescar then C.refrescar() end end)
+bolsas:RegisterEvent("PLAYER_DEAD")
+bolsas:RegisterEvent("QUEST_LOG_UPDATE")
+bolsas:SetScript("OnEvent", function(_, e)
+  if not C.activo then return end
+  if e == "PLAYER_DEAD" then return C.parar("has muerto: caza detenida.", true) end
+  if e == "BAG_UPDATE" and not C.bolsasAvisado and huecosLibres() == 0 then
+    C.bolsasAvisado = true
+    aviso("|cffff8000bolsas llenas: ya no podre recoger objetos.|r")
+  end
+  if C.refrescar then C.refrescar() end
+end)
 -- Golpes que recibes tu o tu mascota, y "el objetivo tiene que estar delante de ti"
 local ultimoGolpe = 0
 local avisos = CreateFrame("Frame")
@@ -152,25 +192,83 @@ local function meAtaca(u)
   return UnitIsUnit(u .. "target", "player") or (UnitExists("pet") and UnitIsUnit(u .. "target", "pet"))
 end
 -- Objetivo que vale: uno de la lista, o cualquiera que te este pegando a ti o a tu mascota
+-- Elite (o jefe) de 2+ niveles mas que tu: no se empieza contra el (si te ataca, si se pelea)
+local function duro(u)
+  local c, nivel = UnitClassification(u), UnitLevel(u) or 0
+  return c == "worldboss" or nivel < 0
+    or ((c == "elite" or c == "rareelite") and nivel >= UnitLevel("player") + 2)
+end
 local function valido(u)
   if not enemigoVivo(u) then return false end
-  if filaDe(UnitName(u)) then return true end
+  if filaDe(UnitName(u)) then
+    if not meAtaca(u) and duro(u) then
+      local g = UnitGUID(u)
+      if g and not C.saltados[g] then
+        C.saltados[g] = true
+        A.msg("|cffff8000" .. (UnitName(u) or "?") .. " es elite y de mas nivel: lo dejo (buscalo tu si quieres).|r")
+      end
+      return false
+    end
+    return true
+  end
   return (UnitAffectingCombat("player") or (UnitExists("pet") and UnitAffectingCombat("pet"))) and meAtaca(u)
 end
 -- A tiro de tu ataque (para los de distancia; cuerpo a cuerpo: lo hace interactuar)
 local function aTiro() return A.enRangoAsistir("target") end
-local function descansar()
-  if UnitAffectingCombat("player") then return false end
-  local mana = UnitPowerType("player") == 0 and UnitPowerMax("player") > 0
-    and UnitPower("player") / UnitPowerMax("player") < 0.35
-  return UnitHealth("player") / UnitHealthMax("player") < 0.55 or mana
+local function vidaP() return UnitHealth("player") / math.max(UnitHealthMax("player"), 1) end
+local function manaP()
+  if UnitPowerType("player") ~= 0 or UnitPowerMax("player", 0) <= 0 then return 1 end
+  return UnitPower("player", 0) / UnitPowerMax("player", 0)
 end
--- Patrulla: da vueltas alrededor del punto donde empezaste ------------------------------
--- Con posicion del mapa y orientacion: 6 puntos en un circulo de C.radio metros, en sentido
--- antihorario (casi siempre se gira a la izquierda). Sin ellas (cuevas, interiores): a ciegas,
--- correr y girar un poco a la izquierda cada 3 s (un circulo de unos 15-20 m).
--- Avanza con "correr automatico" y gira manteniendo pulsado "girar a la izquierda".
-local P = { activa = false, k = 1, escala = 1 / 3000, muestra = nil, girarHasta = 0, proximoGiro = 0 }
+-- Descansa con vida <55% o mana <35% y, ya puesto, hasta el 90%
+local function descansar()
+  if UnitAffectingCombat("player") then C.descansando = false; return false end
+  if vidaP() < 0.55 or manaP() < 0.35 then C.descansando = true end
+  if C.descansando and vidaP() >= 0.9 and manaP() >= 0.9 then C.descansando = false end
+  return C.descansando
+end
+-- Comiendo o bebiendo y ya lleno: se puede levantar (el Nucleo deja seguir a la caza)
+function C.lleno() return vidaP() >= 0.97 and manaP() >= 0.97 end
+-- Mejor comida y bebida de las bolsas para tu nivel (por el hechizo del objeto: "Comida"/"Bebida")
+local function mejorDe(hechizo)
+  local mejor, nivelMejor = nil, -1
+  if not hechizo then return nil end
+  for b = 0, 4 do
+    for ranura = 1, GetContainerNumSlots(b) or 0 do
+      local enlace = GetContainerItemLink(b, ranura)
+      if enlace and GetItemSpell(enlace) == hechizo then
+        local nombre, _, _, _, nivel = GetItemInfo(enlace)
+        nivel = nivel or 0
+        if nombre and nivel <= UnitLevel("player") and nivel > nivelMejor then mejor, nivelMejor = nombre, nivel end
+      end
+    end
+  end
+  return mejor
+end
+local ultimaComida = 0
+local function macroComer()
+  if GetTime() - ultimaComida < 4 then return nil end
+  local COMIDA, BEBIDA = A.nombre(433), A.nombre(430)
+  local t = {}
+  if vidaP() < 0.9 and not UnitBuff("player", COMIDA or "") then
+    local c = mejorDe(COMIDA)
+    if c then t[#t + 1] = "/use " .. c end
+  end
+  if manaP() < 0.9 and not UnitBuff("player", BEBIDA or "") then
+    local d = mejorDe(BEBIDA)
+    if d then t[#t + 1] = "/use " .. d end
+  end
+  if #t == 0 then return nil end
+  ultimaComida = GetTime()
+  return table.concat(t, "\n")
+end
+-- Patrulla: pasea alrededor del punto donde empezaste ----------------------------------
+-- Con posicion del mapa y orientacion elige destinos al azar dentro del radio (cada uno algo
+-- mas adelante en el sentido de la marcha, a distinta distancia del centro) y va hacia ellos
+-- corriendo y corrigiendo el rumbo con giros a la izquierda o a la derecha SIN pararse: curvas
+-- suaves como las de una persona. Sin posicion (cuevas, interiores): corre y cambia de rumbo
+-- al azar. Si se queda atascado (corre y no avanza) se desvia y, a la tercera, vuelve al centro.
+local P = { activa = false, escala = 1 / 3000, muestra = nil, girarHasta = 0, atascos = 0 }
 local ASPECTO = 1.5 -- el mapa de una zona es 1.5 veces mas ancho que alto
 local function posicion()
   local x, y = GetPlayerMapPosition("player")
@@ -182,74 +280,119 @@ local function angulo(a) -- a (-pi, pi]
   while a <= -math.pi do a = a + 2 * math.pi end
   return a
 end
+local function azar(a, b) return a + math.random() * (b - a) end
+-- Sin posicion del mapa (cuevas, interiores) pero con orientacion: posicion a estima, en
+-- metros, sumando lo corrido en cada direccion (velocidad x tiempo). Se desvia con los choques,
+-- pero basta para pasear alrededor del punto de inicio en vez de alejarse sin rumbo.
+local function estima(ahora, vel)
+  if not GetPlayerFacing then return nil end
+  local e = P.est
+  if not e then e = { x = 0, y = 0, t = ahora }; P.est = e end
+  local dt = math.min(ahora - e.t, 0.5)
+  local f = GetPlayerFacing()
+  e.x, e.y, e.t = e.x - math.sin(f) * vel * dt, e.y - math.cos(f) * vel * dt, ahora
+  return e.x, e.y
+end
 local function iniciarPatrulla()
   local x, y = posicion()
+  P.modo = x and "mapa" or "estima"
+  P.est = nil
+  if not x then x, y = estima(GetTime(), 0) end
   P.centro = x and { x, y } or nil
-  P.k, P.muestra, P.atascado = 1, nil, nil
+  P.destino, P.muestra, P.atascos, P.esquivar = nil, nil, 0, nil
+  P.ang = azar(0, 2 * math.pi)
+  P.sentido = math.random() < 0.5 and 1 or -1 -- vueltas a la izquierda o a la derecha
 end
--- Escala (unidades de mapa por metro) medida en tramos rectos: velocidad real de GetUnitSpeed
-local function calibrar(x, y, ahora, vel)
-  if not P.muestra or ahora - (P.ultimoGiro or 0) < 0.3 then P.muestra = { x, y, ahora }; return end
+local function escala() return P.modo == "estima" and 1 or P.escala end
+local function nuevoDestino(alCentro)
+  local R = (C.radio or 25) * escala()
+  if alCentro or not P.centro then
+    P.destino = P.centro and { P.centro[1], P.centro[2] }
+    return
+  end
+  P.ang = P.ang + P.sentido * azar(math.pi / 4, math.pi * 0.6)
+  if math.random() < 0.15 then P.sentido = -P.sentido end -- de vez en cuando cambia de sentido
+  local r = R * azar(0.4, 1)
+  P.destino = { P.centro[1] + r * math.cos(P.ang), P.centro[2] + r * math.sin(P.ang) }
+end
+-- Escala (unidades de mapa por metro) medida en tramos rectos con la velocidad de GetUnitSpeed;
+-- de paso detecta atascos: corriendo en linea recta casi sin moverse
+local function medir(x, y, ahora, vel, recto)
+  if vel == 0 or not recto then P.muestra = { x, y, ahora }; return end
+  if not P.muestra then P.muestra = { x, y, ahora }; return end
   local dt = ahora - P.muestra[3]
-  if dt < 1 then return end
+  if dt < 1.2 then return end
   local d = math.sqrt((x - P.muestra[1]) ^ 2 + (y - P.muestra[2]) ^ 2)
   local metros = vel * dt
-  if vel > 0 and metros > 4 then
-    if d < metros * P.escala * 0.2 then
-      P.atascado = ahora -- casi no se movio corriendo en linea recta: algo lo tapa
-    else
-      P.escala = P.escala * 0.5 + (d / metros) * 0.5
-    end
+  if d < metros * P.escala * 0.25 then
+    P.atascado = true
+  elseif metros > 4 then
+    P.escala = P.escala * 0.6 + (d / metros) * 0.4
   end
   P.muestra = { x, y, ahora }
 end
-local function girar(ahora, segundos)
+local function girar(ahora, segundos, derecha)
+  if P.est then estima(ahora, GetUnitSpeed("player")) end -- cerrar el tramo recto antes del giro
   P.girarHasta = ahora + segundos
-  P.ultimoGiro = ahora + segundos
-  return "girar"
+  P.girarDer = derecha
+  P.muestra = nil
+  return derecha and "girarD" or "girar"
+end
+local function correr(ahora)
+  if ahora - (P.ultimoCorrer or 0) < 1.6 then return end
+  P.ultimoCorrer = ahora
+  return "correr"
 end
 -- Que tecla toca para seguir la patrulla (nil = ninguna; se puede buscar mientras se corre)
 local function patrullar(ahora)
   local vel = GetUnitSpeed("player")
-  if ahora < P.girarHasta then P.ultimoGiro = ahora; return "girar" end
+  if ahora < P.girarHasta then return P.girarDer and "girarD" or "girar" end
   P.activa = true
   local x, y = posicion()
+  local modo = x and "mapa" or "estima"
+  if not x then x, y = estima(ahora, vel) end
+  if x and modo ~= P.modo then
+    -- Entra o sale de una cueva: se empieza de nuevo alrededor de donde esta
+    P.modo, P.centro, P.destino, P.muestra = modo, { x, y }, nil, nil
+  end
   if not (x and P.centro) then
-    -- A ciegas: correr y un giro corto cada 3 s
-    if vel == 0 and ahora - (P.ultimoCorrer or 0) > 1.6 then P.ultimoCorrer = ahora; return "correr" end
-    if ahora > P.proximoGiro then P.proximoGiro = ahora + 3; return girar(ahora, 0.4) end
-    return
-  end
-  if P.atascado and ahora - P.atascado < 0.2 then
-    P.atascado = nil
-    P.k = P.k % 6 + 1 -- saltar al siguiente punto y salir girando
-    return girar(ahora, 0.6)
-  end
-  local r = (C.radio or 25) * P.escala
-  local a = P.k * math.pi / 3
-  local px, py = P.centro[1] + r * math.cos(a), P.centro[2] + r * math.sin(a)
-  local dx, dy = px - x, py - y
-  if math.sqrt(dx * dx + dy * dy) < 6 * P.escala then P.k = P.k % 6 + 1; return end
-  -- Orientacion del juego: 0 = norte y crece hacia la izquierda; en el mapa la y crece hacia el sur
-  local err = angulo(math.atan2(-dx, -dy) - GetPlayerFacing())
-  -- Solo hay "girar a la izquierda" (180 grados/s): un desvio pequeno a la derecha se deja;
-  -- uno grande se corrige parado (dar la vuelta corriendo haria circulos sin fin).
-  local giro = err >= 0 and err or (err > -0.7 and 0 or 2 * math.pi + err)
-  if giro > 1.2 then
-    if vel > 0 then return "parar" end
-    P.reanudar = true
-    return girar(ahora, giro / math.pi)
-  end
-  if vel == 0 then
-    if ahora - (P.ultimoCorrer or 0) > 1.6 or P.reanudar then
-      P.reanudar, P.ultimoCorrer = false, ahora
-      calibrar(x, y, ahora, 0)
-      return "correr"
+    -- A ciegas: corre haciendo lazos irregulares (casi siempre gira hacia el mismo lado, a
+    -- veces un poco al otro) para no alejarse mucho sin saber donde esta
+    if vel == 0 then return correr(ahora) end
+    if ahora > (P.proximoGiro or 0) then
+      P.proximoGiro = ahora + azar(2, 3.5)
+      local s = P.sentido or 1
+      if math.random() < 0.2 then return girar(ahora, azar(0.1, 0.25), s > 0) end
+      return girar(ahora, azar(0.3, 0.55), s < 0)
     end
     return
   end
-  calibrar(x, y, ahora, vel)
-  if giro > 0.25 then return girar(ahora, giro / math.pi) end
+  if P.atascado then
+    -- Atasco: desvio hacia un lado (corriendo se desliza por la pared) y otro destino
+    P.atascado = nil
+    P.atascos = P.atascos + 1
+    nuevoDestino(P.atascos >= 3)
+    if P.atascos >= 3 then P.atascos = 0 end
+    return girar(ahora, azar(0.35, 0.7), math.random() < 0.5)
+  end
+  if not P.destino then nuevoDestino() end
+  local dx, dy = P.destino[1] - x, P.destino[2] - y
+  if math.sqrt(dx * dx + dy * dy) < 5 * escala() then
+    P.atascos = 0
+    nuevoDestino()
+    return
+  end
+  -- Orientacion del juego: 0 = norte y crece hacia la izquierda; en el mapa la y crece hacia el sur
+  local err = angulo(math.atan2(-dx, -dy) - GetPlayerFacing())
+  if vel == 0 then
+    -- Parado: primero mirar hacia el destino (giro corto) y luego correr
+    if math.abs(err) > 0.5 then return girar(ahora, math.abs(err) / math.pi, err < 0) end
+    return correr(ahora)
+  end
+  if P.modo == "mapa" then medir(x, y, ahora, vel, math.abs(err) < 0.3) end
+  -- Corriendo: giro medido (180 grados/s) hacia el destino, sin pararse; desvios pequenos se
+  -- dejan (se corrigen solos al acercarse). Asi hace curvas y tramos rectos, sin zigzag.
+  if math.abs(err) > 0.3 then return girar(ahora, math.abs(err) / math.pi * 0.9, err < 0) end
 end
 
 local rr, ultimoInteract, ultimaBusqueda = 0, 0, 0
@@ -291,7 +434,7 @@ function C.decidir()
   -- 2) Objetivo valido: aprobarlo (la rotacion de leveo ya puede pelear) y acercarse si hace falta
   if valido("target") then
     A.aprobar(g)
-    C.intentos = 0
+    C.intentos, C.ultimaPelea = 0, ahora
     C.estado = "Peleando con " .. (UnitName("target") or "?")
     local p = dejarDePatrullar() -- deja de dar vueltas
     if p then return p end
@@ -302,11 +445,11 @@ function C.decidir()
     if C.deEspaldas and ahora - C.deEspaldas < 1.5 then
       C.deEspaldas = nil
       C.estado = "Girando hacia " .. (UnitName("target") or "?")
-      if C.sinInteract then P.girarHasta = ahora + 1; P.ultimoGiro = ahora + 1; return "girar" end
+      if C.sinInteract then return girar(ahora, 1) end
       ultimoInteract = ahora
       return "interactuar"
     end
-    if ahora < (P.girarHasta or 0) then return "girar" end
+    if ahora < (P.girarHasta or 0) then return P.girarDer and "girarD" or "girar" end
     -- Guerrero: si la Carga (o Interceptar) esta lista y a tiro, la usa la rotacion en vez de correr
     -- (con la postura equivocada, la rotacion cambia antes a la de batalla)
     if not aTiro() and not UnitAffectingCombat("player") and A.cargaPosible and A.cargaPosible() then return end
@@ -336,18 +479,18 @@ function C.decidir()
   --    El boton "tab" toma primero el objetivo de la mascota y si no, Tab. Si 4 Tab no lo encuentran
   --    (esta a tu espalda), un cuarto de vuelta y otra vez.
   if peligro() then
+    C.ultimaPelea = ahora
     local p = dejarDePatrullar()
     if p then return p end
     if GetUnitSpeed("player") > 0 and ahora - ultimoInteract < 3 then ultimoInteract = 0; return "parar" end
-    if ahora < (P.girarHasta or 0) then return "girar" end
+    if ahora < (P.girarHasta or 0) then return P.girarDer and "girarD" or "girar" end
     C.estado = "Buscando a quien te ataca"
     if ahora - (C.ultimoTab or 0) < 0.5 then return end
     C.ultimoTab = ahora
     C.tabs = (C.tabs or 0) + 1
     if C.tabs > 4 then
       C.tabs = 0
-      P.girarHasta, P.ultimoGiro = ahora + 0.5, ahora + 0.5
-      return "girar"
+      return girar(ahora, 0.5, math.random() < 0.5) -- un cuarto de vuelta a un lado u otro
     end
     return "tab"
   end
@@ -356,8 +499,19 @@ function C.decidir()
   if descansar() then
     local p = dejarDePatrullar()
     if p then return p end
+    C.ultimaPelea = ahora
+    local m = not InCombatLockdown() and macroComer()
+    if m then
+      C.estado = "Comiendo / bebiendo"
+      A.ponerMacro("buscar", m)
+      return "buscar"
+    end
     C.estado = "Descansando (vida o mana bajos)"
     return
+  end
+  -- Mucho rato sin enemigos: se para (no dar vueltas para siempre en una zona vacia)
+  if ahora - (C.ultimaPelea or ahora) > 180 then
+    return C.parar("3 minutos sin encontrar enemigos de la lista: caza detenida. Prueba en otra parte de la zona.")
   end
   -- 5) Patrulla (tras unos intentos de busqueda sin suerte) y busqueda mientras tanto
   if C.patrulla and (C.intentos or 0) >= 6 then
@@ -454,6 +608,7 @@ estado:SetWidth(370)
 local function leer()
   for i, c in ipairs(cajas) do
     local f = C.filas[i]
+    f.mision = c.mision
     f.nombre = (c[1]:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
     f.cantidad = tonumber(c[2]:GetText()) or 0
     f.objeto = (c[3]:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -461,7 +616,7 @@ local function leer()
   C.radio = math.max(10, math.min(60, tonumber(cRadio:GetText()) or 25))
 end
 -- Enemigo seleccionado ahora mismo -> primera fila vacia
-boton(24, -160, 180, "Poner mi objetivo", function()
+boton(24, -160, 120, "Poner mi objetivo", function()
   local n = UnitExists("target") and UnitName("target")
   if not n then return A.msg("selecciona antes al enemigo.") end
   for _, c in ipairs(cajas) do
@@ -469,9 +624,43 @@ boton(24, -160, 180, "Poner mi objetivo", function()
   end
   cajas[1][1]:SetText(n)
 end)
-boton(214, -160, 180, "Borrar", function()
+-- Objetivos de la mision seleccionada en el registro (L): "Lobo asesinado: 2/8" -> enemigo y
+-- cantidad; "Piel de lobo: 1/6" -> objeto y cantidad (el enemigo que lo suelta lo escribes tu)
+local SUFIJOS = { " asesinados?$", " asesinadas?$", " muertos?$", " muertas?$", " derrotados?$",
+  " derrotadas?$", " slain$", " killed$" }
+boton(150, -160, 120, "De la mision", function()
+  if C.activo then return A.msg("para la caza antes de cambiar los enemigos.") end
+  local q = GetQuestLogSelection and GetQuestLogSelection() or 0
+  local titulo, _, _, _, cabecera = GetQuestLogTitle(q)
+  if q == 0 or not titulo or cabecera then
+    return A.msg("abre el registro de misiones (L), pulsa la mision y vuelve a probar.")
+  end
+  for _, c in ipairs(cajas) do c[1]:SetText(""); c[2]:SetText(""); c[3]:SetText(""); c.mision = nil end
+  local i, faltaEnemigo = 0, false
+  for o = 1, GetNumQuestLeaderBoards(q) do
+    local texto, tipo = GetQuestLogLeaderBoard(o, q)
+    local desc, total = (texto or ""):match("^(.-):%s*%d+%s*/%s*(%d+)")
+    if desc and (tipo == "monster" or tipo == "item") and i < 3 then
+      i = i + 1
+      local c = cajas[i]
+      if tipo == "monster" then
+        for _, suf in ipairs(SUFIJOS) do desc = desc:gsub(suf, "") end
+        c[1]:SetText(desc)
+      else
+        c[3]:SetText(desc)
+        faltaEnemigo = true
+      end
+      c[2]:SetText(total)
+      c.mision = { titulo = titulo, obj = o }
+    end
+  end
+  if i == 0 then return A.msg("esa mision no pide matar enemigos ni recoger objetos.") end
+  A.msg("cargada: " .. titulo .. (faltaEnemigo and
+    " |cffffd100(escribe que enemigo suelta cada objeto)|r" or ""))
+end)
+boton(276, -160, 118, "Borrar", function()
   if C.activo then return A.msg("para la caza antes de borrar.") end
-  for _, c in ipairs(cajas) do c[1]:SetText(""); c[2]:SetText(""); c[3]:SetText("") end
+  for _, c in ipairs(cajas) do c[1]:SetText(""); c[2]:SetText(""); c[3]:SetText(""); c.mision = nil end
 end)
 local bIr = boton(24, -188, 370, "", function()
   if C.activo then C.parar() else leer(); C.empezar() end

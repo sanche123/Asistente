@@ -35,13 +35,13 @@ texto(24, -44, "Rotacion")
 
 -- Panel lateral con la rotacion de la especialidad pulsada
 local panel = CreateFrame("Frame", nil, v)
-panel:SetWidth(300); panel:SetHeight(500)
+panel:SetWidth(300); panel:SetHeight(560)
 panel:SetPoint("TOPLEFT", v, "TOPRIGHT", -6, 0)
 panel:SetBackdrop(v:GetBackdrop())
 local titulo = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 titulo:SetPoint("TOP", 0, -18); titulo:SetWidth(270)
 local filas = {}
-for i = 1, 24 do
+for i = 1, 30 do
   local icono = panel:CreateTexture(nil, "ARTWORK")
   icono:SetWidth(15); icono:SetHeight(15)
   icono:SetPoint("TOPLEFT", 18, -24 - i * 16)

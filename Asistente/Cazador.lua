@@ -209,9 +209,8 @@ function perfil.guia(s)
   for _, r in ipairs(lista(s)) do table.insert(g, { r.id, r.texto }) end
   return g
 end
+-- Sin cortar en el tiempo global: Orden de matar, Fuego rapido, Colera bestial... no lo usan
 function perfil.decidir(bloqueado, s)
-  local global = N(1978)
-  if sabe(global) and GetSpellCooldown(global) ~= 0 then return end
   local hayObj = UnitExists("target") and UnitCanAttack("player", "target")
     and not UnitIsDeadOrGhost("target") and not UnitIsFriend("player", "target")
   -- LEVEO: solo contra el enemigo que elegiste (click derecho / disparo automatico) o el del foco

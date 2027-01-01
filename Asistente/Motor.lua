@@ -244,13 +244,10 @@ function A.fabrica(cfg)
       for _, r in ipairs(lista(s)) do g[#g + 1] = { r.id, r.texto } end
       return g
     end
+    -- Durante el tiempo global (GCD) no se corta la decision: las habilidades que lo usan no
+    -- estan listas (A.listo mira su enfriamiento) y las que no lo usan (Golpe heroico, Rabia
+    -- sangrienta, Orden de matar, cortes de hechizo, cooldowns...) se pueden usar ya.
     function perfil.decidir(bloq, s)
-      for _, id in ipairs(cfg.gcd) do
-        if sabe(N(id)) then
-          if GetSpellCooldown(N(id)) ~= 0 then return end
-          break
-        end
-      end
       local pelea, movil = P.pelea(), P.movil()
       -- Bajo la reserva de mana, con varita: solo hechizos sin coste de mana (la varita sigue)
       local ahorro = cfg.varita and not A.hayMana() and A.tieneVarita()
@@ -278,7 +275,10 @@ function A.tieneVarita()
 end
 -- No molestar: comiendo/bebiendo, en sigilo fuera de combate o en forma de viaje
 function A.noMolestar()
-  if UnitBuff("player", N(433) or "") or UnitBuff("player", N(430) or "") then return true end
+  if UnitBuff("player", N(433) or "") or UnitBuff("player", N(430) or "") then
+    -- La caza, ya con vida y mana llenos, se levanta y sigue (no espera a que acabe la comida)
+    if not (A.caza and A.caza.activo and A.caza.lleno and A.caza.lleno()) then return true end
+  end
   if IsStealthed and IsStealthed() and not UnitAffectingCombat("player") then return true end
   if UnitBuff("player", N(2645) or "") then return true end -- lobo fantasmal
   for _, id in ipairs({ 783, 1066, 33943, 40120 }) do     -- viaje, acuatica, vuelo

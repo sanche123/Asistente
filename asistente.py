@@ -92,6 +92,11 @@ NOMBRES = ([f"num{i}" for i in range(10)] + ["num*", "num-", "num+", "num.", "nu
            + ["alt+num*", "alt+num-", "alt+num+", "alt+num.", "alt+num/"])
 
 
+def modificador_pulsado():
+    """Shift, Ctrl o Alt pulsados a mano: una tecla ahora llegaria como otra combinacion."""
+    return any(user32.GetAsyncKeyState(vk) & 0x8000 for vk in (0x10, 0x11, 0x12))
+
+
 def bloq_num_encendido():
     """Con Bloq Num apagado el teclado numerico manda flechas: hay que encenderlo."""
     if not user32.GetKeyState(0x90) & 1:
@@ -239,17 +244,21 @@ def origen(hwnd):
 
 
 def buscar(captura, hwnd):
-    """Posicion (relativa a la ventana) de la marca fija del addon."""
+    """Posicion (relativa a la ventana) de la marca fija del addon. Primero en la esquina de
+    arriba a la izquierda (el addon la pone ahi; asi casi no gasta CPU) y, si no, en toda la ventana."""
     x0, y0, ancho, alto = origen(hwnd)
     if ancho < 40 or alto < 20:
         return None
-    img = captura.grab({"left": x0, "top": y0, "width": ancho, "height": alto})
-    for y in range(0, img.height - 4, 4):
-        for x in range(0, img.width - 4, 4):
-            if es_marca(img.pixel(x, y)) and es_marca(img.pixel(x + 4, y + 4)):
-                while x > 0 and es_marca(img.pixel(x - 1, y)):
-                    x -= 1
-                return x, y
+    for w, h in ((min(ancho, 320), min(alto, 160)), (ancho, alto)):
+        img = captura.grab({"left": x0, "top": y0, "width": w, "height": h})
+        for y in range(0, img.height - 4, 4):
+            for x in range(0, img.width - 4, 4):
+                if es_marca(img.pixel(x, y)) and es_marca(img.pixel(x + 4, y + 4)):
+                    while x > 0 and es_marca(img.pixel(x - 1, y)):
+                        x -= 1
+                    return x, y
+        if (w, h) == (ancho, alto):
+            break
     return None
 
 
@@ -344,6 +353,8 @@ def main():
                 if time.monotonic() - ultimo < espera:
                     continue
                 if al_frente:
+                    if modificador_pulsado():
+                        continue  # esperar a que sueltes Shift/Ctrl/Alt
                     bloq_num_encendido()
                     if foco:  # sanadores: primero poner el foco en quien hay que curar
                         pulsar(foco)

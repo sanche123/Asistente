@@ -1,6 +1,6 @@
 local _, A = ...
 local N, sabe, P = A.nombre, A.sabe, A.p
--- Habilidades raciales de la Horda. Se usan solo cuando lo merece la situacion.
+-- Habilidades raciales (Horda y Alianza). Se usan solo cuando lo merece la situacion.
 -- Opcion "Raciales" en /asis. Las pasivas (Dureza, Regeneracion, Tierra natal...) no hacen falta.
 
 local function primero(...)
@@ -22,7 +22,7 @@ local function corte()
 end
 local function cerca(perfil) -- unos 8 m como mucho
   if perfil and perfil.mele then return perfil.mele() end
-  return CheckInteractDistance("target", 3) and true or false
+  return A.aMele() -- sanadores: alcance real de "Atacar" (la distancia de duelo son 10 m)
 end
 local function recurso()
   local c = A.clase()
@@ -59,6 +59,22 @@ local R = {
       if corte() and cerca(perfil) then return true end
       return recurso() < 0.4
     end } },
+  -- Alianza
+  Human = { {
+    h = function() return N(59752) end,
+    texto = "Cada hombre por si mismo: si te asustan, aturden o hechizan",
+    si = function() return UnitAffectingCombat("player") and HasFullControl and not HasFullControl() end } },
+  Dwarf = { {
+    h = function() return N(20594) end,
+    texto = "Forma de piedra: vida bajo 40% o veneno, enfermedad o sangrado encima",
+    si = function()
+      return UnitAffectingCombat("player") and (P.vida("player") < 0.4
+        or A.tipoDebuff("player", { Poison = true, Disease = true })) end } },
+  Draenei = { {
+    h = function() return primero(28880, 59542, 59543, 59544, 59545, 59547, 59548) end,
+    texto = "Ofrenda de los naaru: tu vida bajo 50% en combate",
+    si = function(_, r) return UnitAffectingCombat("player") and P.vida("player") < 0.5
+      and not UnitBuff("player", r and r.h or "") end } },
 }
 
 -- Raciales de tu raza que sabes, en el formato de los botones
@@ -67,7 +83,11 @@ function A.raciales()
   local t = {}
   for _, r in ipairs(R[select(2, UnitRace("player"))] or {}) do
     local h = r.h()
-    if h then t[#t + 1] = { h = h, texto = r.texto, si = r.si, unidad = "player" } end
+    if h then
+      local e = { h = h, texto = r.texto, unidad = "player" }
+      e.si = function(perfil) return r.si(perfil, e) end
+      t[#t + 1] = e
+    end
   end
   return t
 end

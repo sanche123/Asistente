@@ -252,7 +252,7 @@ function A.listo(h)
 end
 function A.mana() return UnitPower("player", 0) / math.max(UnitPowerMax("player", 0), 1) end
 function A.hayMana() return A.mana() * 100 >= A.db.reserva end
-function A.vida(u) return UnitHealth(u) / UnitHealthMax(u) end
+function A.vida(u) return UnitHealth(u) / math.max(UnitHealthMax(u), 1) end
 
 -- Asistir al foco (solo ramas DPS) -----------------------------------------
 -- Rol de la rotacion en uso: al levear, el de la rama; en PVE/PVP, el de la especialidad
