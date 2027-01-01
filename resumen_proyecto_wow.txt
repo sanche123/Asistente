@@ -1,5 +1,5 @@
 PROYECTO "ASISTENTE" - WoW 3.3.5a de Last Havens (https://lasthavens.com)
-Los administradores dieron permiso para automatizar. Actualizado: 01-ene-2027 (version 1.0.14).
+Los administradores dieron permiso para automatizar. Actualizado: 01-ene-2027 (version 1.0.15).
 Repositorio publico: https://github.com/sanche123/Asistente
 Descarga directa (siempre la ultima): https://github.com/sanche123/Asistente/releases/latest/download/Asistente.exe
 
@@ -67,6 +67,10 @@ VERSIONES
 1.0.14 (01-ene) caza: "peligro" = un enemigo VIVO te ataco (a ti o a la mascota) en 3 s, por el
       registro de combate. Antes contaba la marca de combate, que dura tras matar: buscaba con
       Tab, pillaba al siguiente enemigo y no despojaba nunca. Aviso tras 3 despojos fallidos.
+1.0.15 (01-ene) registro de combate en cualquier formato (A.registro: 3.3.5, hideCaster 4.1 y
+      marcas de banda 4.2+); muerte tambien por el objetivo (paso 0); boton "Obj" por fila y
+      Shift+clic en un objeto para la caja de objeto. En el juego aun NO despojaba con la 1.0.14
+      y /asis ver no mostraba "Despojando": las muertes no se registraban.
 
 ==================================================================================================
 ARCHIVOS DEL ADDON
@@ -225,7 +229,9 @@ CAZA DE MISION (solo Leveo; boton "Caza de mision..." en /asis o /asis caza)
 ==================================================================================================
 Tu aceptas la mision y vas a la zona. Hasta 3 filas: enemigo (nombre o parte, sin importar
 mayusculas; "Poner mi objetivo" lo copia), cantidad y objeto opcional (con objeto cuenta los de
-las bolsas, sin el las muertes). "De la mision": rellena las filas con la mision seleccionada en
+las bolsas, sin el las muertes). Boton "Obj" en cada fila: pone ahi tu objetivo (el NPC que
+suelta el objeto). Caja de objeto: con el cursor dentro, Shift+clic en un objeto (bolsas, botin,
+misiones, chat) escribe su nombre (ChatEdit_InsertLink envuelto). "De la mision": rellena las filas con la mision seleccionada en
 el registro (L): "X asesinado: a/b" -> enemigo X (quita asesinado/muerto/slain...); "Objeto: a/b"
 -> objeto (el enemigo lo escribes tu). Esas filas toman el progreso del propio registro (cuenta
 muertes en grupo); la mision se busca por titulo. "Empezar la caza" activa la rotacion si estaba
@@ -239,6 +245,9 @@ Orden de decision:
   PELIGRO = algun enemigo vivo os ataco a ti o a la mascota en los ultimos 3 s (COMBAT_LOG:
   golpes, fallos y hechizos con destino tu o la mascota; al morir deja de contar). NO la marca de
   "en combate", que sigue unos segundos despues de matar.
+  0. Tu objetivo muerto, no jugador, y tuyo (lo danaste o UnitIsTappedByPlayer): se registra la
+     muerte aunque el registro de combate no lo diga (cuenta y queda pendiente de despojar).
+     Con /asis ver: "caza: X muerto, pendiente de despojar".
   1. Despojar el cadaver propio seleccionado (4 intentos), SOLO sin peligro; si hay peligro,
      primero los atacantes. Con la ventana de botin abierta coge TODO (LootSlot de cada hueco,
      aunque no haya despojar automatico); al cerrarse (LOOT_CLOSED) ese cadaver queda hecho.

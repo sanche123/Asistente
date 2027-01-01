@@ -87,6 +87,7 @@ function C.empezar()
   if not alguna then return A.msg("escribe al menos un enemigo y una cantidad.") end
   if terminado() then return aviso("ya tienes todo lo que pide.") end
   C.tocados, C.muertos, C.intentos, C.sinInteract = {}, {}, 0, false
+  for k in pairs(contados) do contados[k] = nil end
   C.ultimaPelea, C.descansando, C.saltados, C.bolsasAvisado = GetTime(), false, {}, false
   C.iniciarPatrulla()
   -- "Clic para moverse" (interactuar = correr hasta el objetivo) y despojar automatico
@@ -134,8 +135,25 @@ local ATAQUE = { SWING_DAMAGE = true, SWING_MISSED = true, RANGE_DAMAGE = true, 
 local atacantes = {}
 local log = CreateFrame("Frame")
 log:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-log:SetScript("OnEvent", function(_, _, _, ev, origen, _, _, destino, nombre)
+-- Enemigo muerto por ti o tu mascota: cuenta para su fila y queda pendiente de despojar.
+-- Llega por el registro de combate o, si este no lo dice, al ver muerto a tu objetivo (paso 0).
+local contados = {}
+local function registrarMuerte(g, nombre)
+  if not g or contados[g] then return end
+  contados[g] = GetTime()
+  C.tocados[g] = nil
+  C.muertos[g] = { hora = GetTime(), intentos = 0, busquedas = 0, nombre = nombre }
+  local f = filaDe(nombre)
+  if f then
+    f.hechos = f.hechos + 1
+    A.msg((nombre or "?") .. ": " .. C.progreso(f))
+  end
+  if A.ver then A.msg("caza: " .. (nombre or "?") .. " muerto, pendiente de despojar") end
+  if C.refrescar then C.refrescar() end
+end
+log:SetScript("OnEvent", function(_, _, ...)
   if not C.activo then return end
+  local ev, origen, _, destino, nombre = A.registro(...)
   local yo, mascota = UnitGUID("player"), UnitGUID("pet")
   if ATAQUE[ev] and origen and origen ~= yo and origen ~= mascota and (destino == yo or (mascota and destino == mascota)) then
     atacantes[origen] = GetTime()
@@ -144,14 +162,7 @@ log:SetScript("OnEvent", function(_, _, _, ev, origen, _, _, destino, nombre)
   if DANO[ev] and (origen == yo or (mascota and origen == mascota)) then
     C.tocados[destino] = true
   elseif ev == "UNIT_DIED" and C.tocados[destino] then
-    C.tocados[destino] = nil
-    C.muertos[destino] = { hora = GetTime(), intentos = 0, busquedas = 0, nombre = nombre } -- para despojarlo
-    local f = filaDe(nombre)
-    if f then
-      f.hechos = f.hechos + 1
-      A.msg(nombre .. ": " .. C.progreso(f))
-    end
-    if C.refrescar then C.refrescar() end
+    registrarMuerte(destino, nombre)
   end
 end)
 -- Botin: con la ventana abierta se coge TODO (aunque el cliente no tenga despojar automatico);
@@ -453,9 +464,16 @@ function C.decidir()
     if not UnitAffectingCombat("player") then C.parar("|cff00ff00mision completa! Vuelve al NPC a entregarla.|r") end
     return
   end
+  -- 0) Tu objetivo acaba de morir y el cadaver es tuyo (lo "tocaste" tu): se apunta aunque el
+  --    registro de combate no lo haya dicho (asi tambien cuenta y se despoja)
+  local g = UnitGUID("target")
+  if g and UnitIsDead("target") and not contados[g] and not UnitIsPlayer("target")
+    and not UnitIsFriend("player", "target")
+    and (C.tocados[g] or (UnitIsTappedByPlayer and UnitIsTappedByPlayer("target"))) then
+    registrarMuerte(g, UnitName("target"))
+  end
   -- 1) Despojar el cadaver seleccionado si lo matamos nosotros, solo si nadie te ataca
   --    a ti o a la mascota (si no, primero se matan esos: paso 3)
-  local g = UnitGUID("target")
   local m = g and C.muertos[g]
   if m and UnitIsDead("target") and not peligro() then
     local p = dejarDePatrullar()
@@ -607,7 +625,7 @@ end)
 
 -- Ventana -----------------------------------------------------------------------
 local v = CreateFrame("Frame", "AsistenteCaza", UIParent)
-v:SetWidth(420); v:SetHeight(250)
+v:SetWidth(460); v:SetHeight(250)
 v:SetPoint("CENTER", 0, 160)
 v:SetFrameStrata("DIALOG")
 v:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -642,16 +660,48 @@ local function boton(x, y, ancho, t, alPulsar)
   return b
 end
 
-texto(24, -18, "Caza de mision (Leveo)"):SetWidth(370)
+texto(24, -18, "Caza de mision (Leveo)"):SetWidth(410)
 texto(24, -40, "Enemigo (nombre o parte)", "GameFontNormalSmall")
 texto(202, -40, "Cant.", "GameFontNormalSmall")
-texto(246, -40, "Objeto que suelta (opcional)", "GameFontNormalSmall")
+texto(246, -40, "Objeto (opcional, Shift+clic)", "GameFontNormalSmall")
 local cajas = {}
+-- Caja de objeto con el cursor dentro: Shift+clic en un objeto (bolsas, botin, misiones, chat)
+-- escribe ahi su nombre en vez de pegarlo en el chat
+local cajaObjeto
+local function nombreDeEnlace(enlace)
+  return (enlace and (GetItemInfo(enlace) or enlace:match("%[(.-)%]"))) or nil
+end
+local insertarOriginal = ChatEdit_InsertLink or function() return false end
+ChatEdit_InsertLink = function(enlace, ...)
+  if cajaObjeto and cajaObjeto:HasFocus() and enlace and enlace:find("item:") then
+    local n = nombreDeEnlace(enlace)
+    if n then cajaObjeto:SetText(n); cajaObjeto:ClearFocus(); return true end
+  end
+  return insertarOriginal(enlace, ...)
+end
 for i = 1, 3 do
   local y = -54 - (i - 1) * 26
   local nombre, cant, obj = caja(28, y, 165), caja(204, y, 34, true), caja(250, y, 100)
-  local prog = texto(358, y - 4, "", "GameFontHighlightSmall")
-  cajas[i] = { nombre, cant, obj, prog }
+  -- Boton "Obj": pone en ESTA fila el enemigo que tienes seleccionado (el NPC que suelta el objeto)
+  local bObj = CreateFrame("Button", nil, v, "UIPanelButtonTemplate")
+  bObj:SetWidth(36); bObj:SetHeight(20); bObj:SetPoint("TOPLEFT", 356, y); bObj:SetText("Obj")
+  bObj:SetScript("OnClick", function()
+    if C.activo then return A.msg("para la caza antes de cambiar los enemigos.") end
+    local n = UnitExists("target") and not UnitIsPlayer("target") and UnitName("target")
+    if not n then return A.msg("selecciona antes al enemigo que tienes que matar.") end
+    nombre:SetText(n)
+  end)
+  bObj:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Poner mi objetivo en esta fila")
+    GameTooltip:AddLine("Selecciona al enemigo (el que suelta el objeto) y pulsa.", 1, 1, 1)
+    GameTooltip:AddLine("Objeto: pulsa en su caja y haz Shift+clic en el objeto.", 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  bObj:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  obj:SetScript("OnEditFocusGained", function(self) cajaObjeto = self end)
+  local prog = texto(398, y - 4, "", "GameFontHighlightSmall")
+  cajas[i] = { nombre, cant, obj, prog, bObj }
 end
 local bPat = boton(24, -134, 250, "", function()
   C.patrulla = not C.patrulla; C.refrescar()
@@ -660,7 +710,7 @@ texto(290, -138, "Radio (m)", "GameFontNormalSmall")
 local cRadio = caja(352, -134, 34, true)
 cRadio:SetText("25")
 local estado = texto(24, -216, "", "GameFontHighlightSmall")
-estado:SetWidth(370)
+estado:SetWidth(410)
 
 local function leer()
   for i, c in ipairs(cajas) do
@@ -715,11 +765,11 @@ boton(150, -160, 120, "De la mision", function()
   A.msg("cargada: " .. titulo .. (faltaEnemigo and
     " |cffffd100(escribe que enemigo suelta cada objeto)|r" or ""))
 end)
-boton(276, -160, 118, "Borrar", function()
+boton(276, -160, 158, "Borrar", function()
   if C.activo then return A.msg("para la caza antes de borrar.") end
   for _, c in ipairs(cajas) do c[1]:SetText(""); c[2]:SetText(""); c[3]:SetText(""); c.mision = nil end
 end)
-local bIr = boton(24, -188, 370, "", function()
+local bIr = boton(24, -188, 410, "", function()
   if C.activo then C.parar() else leer(); C.empezar() end
 end)
 
@@ -731,11 +781,12 @@ function C.refrescar()
     for k = 1, 3 do
       if C.activo then c[k]:ClearFocus(); c[k]:EnableMouse(false) else c[k]:EnableMouse(true) end
     end
+    if C.activo then c[5]:Disable() else c[5]:Enable() end
   end
   bIr:SetText(C.activo and "Parar la caza" or "Empezar la caza")
   bPat:SetText("Dar vueltas buscando enemigos: " .. (C.patrulla and "SI" or "NO"))
   estado:SetText(C.activo and ("|cff00ff00Cazando|r - " .. (C.estado or "")) or
-    "Ve a la zona de la mision, escribe los enemigos y pulsa Empezar.")
+    "Escribe los enemigos (o \"De la mision\" / \"Obj\") y pulsa Empezar en la zona.")
 end
 -- El estado cambia a menudo: se repinta 2 veces por segundo mientras esta abierta
 local t = 0

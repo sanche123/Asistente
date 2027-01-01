@@ -244,6 +244,17 @@ function A.listaAoe(claves, anclas)
   return table.concat(t, " ")
 end
 
+-- Registro de combate en cualquier formato: 3.3.5 (timestamp, evento, origen, nombre, marcas,
+-- destino, nombre...), con "hideCaster" delante del origen (4.1) o con marcas de banda (4.2+).
+-- Devuelve evento, GUID y nombre de origen, GUID y nombre de destino.
+function A.registro(...)
+  local _, ev, a, b, c, d, e, f, g = ...
+  if type(a) == "boolean" then a, b, c, d, e, f, g = b, c, d, e, f, g, select(10, ...) end
+  -- a = origen, b = nombre, c = marcas; con marcas de banda: d = marcas de banda, e = destino
+  if type(d) == "number" and type(e) == "string" then return ev, a, b, e, f end
+  return ev, a, b, d, e
+end
+
 -- Utilidades comunes
 function A.nombre(id) return (GetSpellInfo(id)) end
 function A.sabe(h) return h and GetSpellInfo(h) ~= nil end

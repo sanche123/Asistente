@@ -51,7 +51,8 @@ end
 local golpeadores, yoG = {}, nil
 local regG = CreateFrame("Frame")
 regG:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-regG:SetScript("OnEvent", function(_, _, _, ev, origen, _, _, destino)
+regG:SetScript("OnEvent", function(_, _, ...)
+  local ev, origen, _, destino = A.registro(...)
   yoG = yoG or UnitGUID("player")
   if destino == yoG and origen and (ev == "SWING_DAMAGE" or ev == "SWING_MISSED") then
     golpeadores[origen] = GetTime()
