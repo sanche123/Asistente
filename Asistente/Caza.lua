@@ -8,6 +8,7 @@ local _, A = ...
 -- correr automatico y girar a la izquierda / a la derecha (se mantienen pulsadas: senal R = 6).
 
 local C = { activo = false, filas = {}, tocados = {}, muertos = {}, estado = "", patrulla = true, radio = 25 }
+local contados = {} -- muertes ya contadas (por GUID); declarada aqui porque la usa C.empezar
 A.caza = C
 for i = 1, 3 do C.filas[i] = { nombre = "", cantidad = 0, objeto = "", hechos = 0 } end
 
@@ -137,7 +138,6 @@ local log = CreateFrame("Frame")
 log:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 -- Enemigo muerto por ti o tu mascota: cuenta para su fila y queda pendiente de despojar.
 -- Llega por el registro de combate o, si este no lo dice, al ver muerto a tu objetivo (paso 0).
-local contados = {}
 local function registrarMuerte(g, nombre)
   if not g or contados[g] then return end
   contados[g] = GetTime()
@@ -486,8 +486,9 @@ function C.decidir()
     C.muertos[g] = nil -- sin botin o no se puede llegar
     C.fallosBotin = (C.fallosBotin or 0) + 1
     if C.fallosBotin == 3 then
-      A.msg("|cffff8000no consigo despojar (3 cadaveres seguidos). Revisa que Alt+num. haga 'Interactuar"
-        .. " con el objetivo' y que este activado 'Clic para moverse'. Con /asis ver veras que intenta.|r")
+      A.msg("|cffff8000no consigo despojar (3 cadaveres seguidos). Revisa que la tecla "
+        .. A.teclaCaza("interactuar") .. " haga 'Interactuar con el objetivo' y que este activado"
+        .. " 'Clic para moverse'. Con /asis ver veras que intenta.|r")
     end
   end
   -- 2) Objetivo valido: aprobarlo (la rotacion de leveo ya puede pelear) y acercarse si hace falta
@@ -521,8 +522,9 @@ function C.decidir()
         ultimoInteract = ahora
         if interactSinMover > 3 then
           C.sinInteract = true
-          A.msg("|cffff8000'Ir al objetivo' no mueve al personaje: revisa que funcione Alt+teclado numerico"
-            .. " y la opcion 'Clic para moverse'. Sigo sin acercarme.|r")
+          A.msg("|cffff8000'Ir al objetivo' no mueve al personaje: revisa que la tecla "
+            .. A.teclaCaza("interactuar") .. " haga 'Interactuar con el objetivo' y la opcion"
+            .. " 'Clic para moverse'. Sigo sin acercarme.|r")
         end
       end
       if not C.sinInteract then return "interactuar" end

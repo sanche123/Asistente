@@ -124,6 +124,11 @@ function A.configurar()
     end
   end
 end
+-- Tecla que tiene asignada una accion de la caza (para los avisos), p. ej. "ALT-NUMPADDECIMAL"
+function A.teclaCaza(clave)
+  local i = caza[clave]
+  return i and TECLAS[i] or "?"
+end
 -- Cambia el texto de una macro de la caza (solo fuera de combate)
 function A.ponerMacro(clave, texto)
   local i = caza[clave]

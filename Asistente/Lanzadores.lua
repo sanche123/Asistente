@@ -46,6 +46,7 @@ do
   h("sombraLv", 34433, "Ente de las sombras bajo 50% de mana", function()
     return P.pelea() and A.mana() < 0.5 and P.rango({ h = N(589) }) end)
   F.buff("abrazo", 15286, "Abrazo vampirico")
+  local function sinSombra() return not P.tengo(N(15473)) end
   cast(F, "abrasar", 48045, "AOE: Abrasamiento mental", function() return A.aoe() end)
   h("aoeNova", 15237, "AOE: Nova sagrada (sin forma de las sombras, enemigos a 10 m)", function()
     return A.aoe() and sinSombra() and P.pelea() and CheckInteractDistance("target", 3) end)
@@ -54,7 +55,6 @@ do
     .. "silencio:dolor dispersion:dolor"
   varita(F)
   F.detener()
-  local function sinSombra() return not P.tengo(N(15473)) end
   F.curarme("curarme", 2061, "Destello de luz propio bajo 35% (sin forma de las sombras)", 0.35, sinSombra, { casteo = true })
   F.curarme("curarmeb", 2050, "Sanacion inferior propia bajo 35% (niveles bajos)", 0.35,
     function() return sinSombra() and not sabe(N(2061)) end, { casteo = true })

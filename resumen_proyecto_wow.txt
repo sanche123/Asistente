@@ -1,5 +1,5 @@
 PROYECTO "ASISTENTE" - WoW 3.3.5a de Last Havens (https://lasthavens.com)
-Los administradores dieron permiso para automatizar. Actualizado: 01-ene-2027 (version 1.0.15).
+Los administradores dieron permiso para automatizar. Actualizado: 01-ene-2027 (version 1.0.16).
 Repositorio publico: https://github.com/sanche123/Asistente
 Descarga directa (siempre la ultima): https://github.com/sanche123/Asistente/releases/latest/download/Asistente.exe
 
@@ -13,7 +13,8 @@ en la ventana del frente y, al encontrarla, SE QUEDA con esa ventana (el
 juego): lee el color del cuadro y pulsa la tecla. Juego al frente: SendInput propio (enciende Bloq
 Num; si tienes Shift/Ctrl/Alt pulsados a mano, espera a que los sueltes). Juego visible pero NO al frente (clic en un video en la otra pantalla): PostMessage a su
 ventana (hija Chrome_RenderWidgetHostHWND si es Chromium/Electron); Shift/Ctrl/Alt marcados con
-AttachThreadInput + SetKeyboardState mientras procesa. Nunca manda teclas a otra ventana. Si el
+AttachThreadInput + SetKeyboardState mientras procesa. Nunca manda teclas a otra ventana.
+"Al frente" = la ventana del frente es la del juego u OTRA del mismo programa (mismo PID). Si el
 juego esta tapado o minimizado no ve la marca y no hace nada. La consola marca "(fondo)".
 Se juega con la APLICACION DE ESCRITORIO de Last Havens (empezo en el navegador; las reglas de
 teclas vienen de ahi). Addons en %APPDATA%\Lasthavens\AddOns.
@@ -71,6 +72,12 @@ VERSIONES
       marcas de banda 4.2+); muerte tambien por el objetivo (paso 0); boton "Obj" por fila y
       Shift+clic en un objeto para la caja de objeto. En el juego aun NO despojaba con la 1.0.14
       y /asis ver no mostraba "Despojando": las muertes no se registraban.
+1.0.16 (01-ene) CORRECCIONES: 1) "Empezar la caza" daba error de Lua en la 1.0.15 (tabla
+      "contados" declarada despues de usarse). 2) El lector se creia "en segundo plano" con el
+      juego delante (otra ventana del mismo programa) y mandaba las teclas por PostMessage: ahora
+      compara por programa (PID). 3) AOE del sacerdote: Nova sagrada llamaba a sinSombra antes de
+      declararla. Avisos con la tecla real de interactuar. Analizador de globales sin declarar
+      (luaparser) + prueba integral (empezar caza -> nucleo -> tecla INTERACTTARGET) en verde.
 
 ==================================================================================================
 ARCHIVOS DEL ADDON

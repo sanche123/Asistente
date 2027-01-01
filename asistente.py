@@ -43,6 +43,27 @@ user32.IsWindow.argtypes = user32.IsIconic.argtypes = [wintypes.HWND]
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.c_void_p]
 user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 
+
+def proceso(hwnd):
+    """Programa (PID) al que pertenece una ventana."""
+    pid = wintypes.DWORD(0)
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value
+
+
+def clase(hwnd):
+    nombre = ctypes.create_unicode_buffer(64)
+    user32.GetClassNameW(hwnd, nombre, 64)
+    return nombre.value
+
+
+def es_el_juego(frente, juego):
+    """La ventana del frente es el juego: la misma ventana u OTRA del mismo programa. La app de
+    Last Havens puede tener varias ventanas propias; antes, si la del frente no era justo la de
+    la marca, se creia en segundo plano y mandaba las teclas por PostMessage (y las de Alt, como
+    interactuar/despojar, no llegaban)."""
+    return bool(frente) and (frente == juego or proceso(frente) == proceso(juego))
+
 # ---------------------------------------------------------------- teclado
 ULONG_PTR = ctypes.c_size_t
 
@@ -326,11 +347,13 @@ def main():
                             avisar_sin_marca(captura, hwnd)
                             avisado = True
                     continue
-                al_frente = hwnd == frente
+                al_frente = es_el_juego(frente, hwnd)
                 if not al_frente and not fondo_avisado:
-                    print("El juego no esta al frente: las teclas van directas a su ventana.")
+                    print("El juego no esta al frente (delante: " + (clase(frente) if frente else "nada")
+                          + "): las teclas van directas a su ventana.")
                     fondo_avisado = True
-                elif al_frente:
+                elif al_frente and fondo_avisado:
+                    print("El juego vuelve a estar al frente.")
                     fondo_avisado = False
                 foco, boton = senal
                 if foco == 6 and boton and boton <= len(TECLAS):
