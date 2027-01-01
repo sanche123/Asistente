@@ -128,11 +128,20 @@ end
 
 -- Conteo de muertes: enemigos a los que pegaste tu o tu mascota -------------------
 local DANO = { SWING_DAMAGE = true, RANGE_DAMAGE = true, SPELL_DAMAGE = true, SPELL_PERIODIC_DAMAGE = true }
+-- Ataques que recibes tu o tu mascota (golpes, fallos, hechizos): quien te ataca y cuando
+local ATAQUE = { SWING_DAMAGE = true, SWING_MISSED = true, RANGE_DAMAGE = true, RANGE_MISSED = true,
+  SPELL_DAMAGE = true, SPELL_MISSED = true }
+local atacantes = {}
 local log = CreateFrame("Frame")
 log:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 log:SetScript("OnEvent", function(_, _, _, ev, origen, _, _, destino, nombre)
   if not C.activo then return end
-  if DANO[ev] and (origen == UnitGUID("player") or origen == UnitGUID("pet")) then
+  local yo, mascota = UnitGUID("player"), UnitGUID("pet")
+  if ATAQUE[ev] and origen and origen ~= yo and origen ~= mascota and (destino == yo or (mascota and destino == mascota)) then
+    atacantes[origen] = GetTime()
+  end
+  if ev == "UNIT_DIED" then atacantes[destino] = nil end
+  if DANO[ev] and (origen == yo or (mascota and origen == mascota)) then
     C.tocados[destino] = true
   elseif ev == "UNIT_DIED" and C.tocados[destino] then
     C.tocados[destino] = nil
@@ -157,6 +166,7 @@ botin:SetScript("OnEvent", function(_, e)
     for i = (GetNumLootItems and GetNumLootItems() or 0), 1, -1 do LootSlot(i) end
   elseif g and C.muertos[g] then
     C.muertos[g] = nil
+    C.fallosBotin = 0
   end
 end)
 -- Cadaver propio pendiente de despojar (el mas reciente; los de mas de 2 min se olvidan)
@@ -190,23 +200,23 @@ bolsas:SetScript("OnEvent", function(_, e)
   end
   if C.refrescar then C.refrescar() end
 end)
--- Golpes que recibes tu o tu mascota, y "el objetivo tiene que estar delante de ti"
-local ultimoGolpe = 0
+-- "El objetivo tiene que estar delante de ti"
 local avisos = CreateFrame("Frame")
-avisos:RegisterEvent("UNIT_COMBAT")
 avisos:RegisterEvent("UI_ERROR_MESSAGE")
-avisos:SetScript("OnEvent", function(_, e, a1, a2)
+avisos:SetScript("OnEvent", function(_, _, a1)
   if not C.activo then return end
-  if e == "UNIT_COMBAT" then
-    if (a1 == "player" or a1 == "pet") and a2 ~= "HEAL" and a2 ~= "ENERGIZE" then ultimoGolpe = GetTime() end
-  elseif a1 == ERR_BADATTACKFACING or a1 == SPELL_FAILED_UNIT_NOT_INFRONT then
-    C.deEspaldas = GetTime()
-  end
+  if a1 == ERR_BADATTACKFACING or a1 == SPELL_FAILED_UNIT_NOT_INFRONT then C.deEspaldas = GetTime() end
 end)
--- Hay peligro: tu o tu mascota estais en combate o acabais de recibir un golpe
+-- Hay peligro: un enemigo VIVO os ha atacado a ti o a tu mascota en los ultimos 3 s. Antes
+-- contaba estar "en combate", y esa marca dura unos segundos despues de matar: en vez de
+-- despojar, la caza buscaba con Tab, pillaba al siguiente enemigo y nunca despojaba.
 local function peligro()
-  return UnitAffectingCombat("player") or (UnitExists("pet") and UnitAffectingCombat("pet"))
-    or GetTime() - ultimoGolpe < 3
+  local ahora = GetTime()
+  for g, t in pairs(atacantes) do
+    if ahora - t < 3 then return true end
+    if ahora - t > 30 then atacantes[g] = nil end
+  end
+  return false
 end
 
 -- Decision (la llama el Nucleo antes de la rotacion) --------------------------------
@@ -456,6 +466,11 @@ function C.decidir()
       return "interactuar"
     end
     C.muertos[g] = nil -- sin botin o no se puede llegar
+    C.fallosBotin = (C.fallosBotin or 0) + 1
+    if C.fallosBotin == 3 then
+      A.msg("|cffff8000no consigo despojar (3 cadaveres seguidos). Revisa que Alt+num. haga 'Interactuar"
+        .. " con el objetivo' y que este activado 'Clic para moverse'. Con /asis ver veras que intenta.|r")
+    end
   end
   -- 2) Objetivo valido: aprobarlo (la rotacion de leveo ya puede pelear) y acercarse si hace falta
   if valido("target") then

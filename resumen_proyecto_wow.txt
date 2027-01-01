@@ -1,5 +1,5 @@
 PROYECTO "ASISTENTE" - WoW 3.3.5a de Last Havens (https://lasthavens.com)
-Los administradores dieron permiso para automatizar. Actualizado: 01-ene-2027 (version 1.0.13).
+Los administradores dieron permiso para automatizar. Actualizado: 01-ene-2027 (version 1.0.14).
 Repositorio publico: https://github.com/sanche123/Asistente
 Descarga directa (siempre la ultima): https://github.com/sanche123/Asistente/releases/latest/download/Asistente.exe
 
@@ -64,6 +64,9 @@ VERSIONES
       raciales de la Alianza, lector mas ligero y atento a Shift/Ctrl/Alt pulsados a mano.
 1.0.12 (01-ene) igual que 1.0.11 (el tag v1.0.11 quedo en el commit de la 1.0.10).
 1.0.13 (01-ene) caza: despoja TODOS los cadaveres propios, tambien los que quedaron atras.
+1.0.14 (01-ene) caza: "peligro" = un enemigo VIVO te ataco (a ti o a la mascota) en 3 s, por el
+      registro de combate. Antes contaba la marca de combate, que dura tras matar: buscaba con
+      Tab, pillaba al siguiente enemigo y no despojaba nunca. Aviso tras 3 despojos fallidos.
 
 ==================================================================================================
 ARCHIVOS DEL ADDON
@@ -233,6 +236,9 @@ si el cliente no tiene autoInteract, avisa y sigue sin "ir al objetivo"). Ventan
 interactuar (INTERACTTARGET), parar (MOVEBACKWARD), correr (TOGGLEAUTORUN), girar (TURNLEFT) y
 girarD (TURNRIGHT), las dos mantenidas (R = 6). Si no caben, se recorta la rotacion.
 Orden de decision:
+  PELIGRO = algun enemigo vivo os ataco a ti o a la mascota en los ultimos 3 s (COMBAT_LOG:
+  golpes, fallos y hechizos con destino tu o la mascota; al morir deja de contar). NO la marca de
+  "en combate", que sigue unos segundos despues de matar.
   1. Despojar el cadaver propio seleccionado (4 intentos), SOLO sin peligro; si hay peligro,
      primero los atacantes. Con la ventana de botin abierta coge TODO (LootSlot de cada hueco,
      aunque no haya despojar automatico); al cerrarse (LOOT_CLOSED) ese cadaver queda hecho.
