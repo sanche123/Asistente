@@ -136,7 +136,7 @@ log:SetScript("OnEvent", function(_, _, _, ev, origen, _, _, destino, nombre)
     C.tocados[destino] = true
   elseif ev == "UNIT_DIED" and C.tocados[destino] then
     C.tocados[destino] = nil
-    C.muertos[destino] = { hora = GetTime(), intentos = 0 } -- para despojarlo
+    C.muertos[destino] = { hora = GetTime(), intentos = 0, busquedas = 0, nombre = nombre } -- para despojarlo
     local f = filaDe(nombre)
     if f then
       f.hechos = f.hechos + 1
@@ -145,6 +145,32 @@ log:SetScript("OnEvent", function(_, _, _, ev, origen, _, _, destino, nombre)
     if C.refrescar then C.refrescar() end
   end
 end)
+-- Botin: con la ventana abierta se coge TODO (aunque el cliente no tenga despojar automatico);
+-- al cerrarse, ese cadaver queda despojado y no se vuelve a por el
+local botin = CreateFrame("Frame")
+botin:RegisterEvent("LOOT_OPENED")
+botin:RegisterEvent("LOOT_CLOSED")
+botin:SetScript("OnEvent", function(_, e)
+  if not C.activo then return end
+  local g = UnitGUID("target")
+  if e == "LOOT_OPENED" then
+    for i = (GetNumLootItems and GetNumLootItems() or 0), 1, -1 do LootSlot(i) end
+  elseif g and C.muertos[g] then
+    C.muertos[g] = nil
+  end
+end)
+-- Cadaver propio pendiente de despojar (el mas reciente; los de mas de 2 min se olvidan)
+local function pendiente(ahora)
+  local mejor, mg
+  for g, m in pairs(C.muertos) do
+    if ahora - m.hora > 120 or m.busquedas > 4 then
+      C.muertos[g] = nil
+    elseif not mejor or m.hora > mejor.hora then
+      mejor, mg = m, g
+    end
+  end
+  return mg, mejor
+end
 -- Los objetos se cuentan en las bolsas (y se avisa una vez si se llenan); al morir, la caza para
 local function huecosLibres()
   local n = 0
@@ -411,7 +437,7 @@ function C.decidir()
   end
   if not A.enLeveo() then return C.parar("caza detenida: no estas en modo Leveo.") end
   local ahora = GetTime()
-  if terminado() then
+  if terminado() and (C.sinInteract or not pendiente(ahora) or peligro()) then
     local p = dejarDePatrullar()
     if p then return p end
     if not UnitAffectingCombat("player") then C.parar("|cff00ff00mision completa! Vuelve al NPC a entregarla.|r") end
@@ -424,12 +450,12 @@ function C.decidir()
   if m and UnitIsDead("target") and not peligro() then
     local p = dejarDePatrullar()
     if p then return p end
-    if m.intentos < 3 and ahora - m.hora < 30 and not C.sinInteract then
+    if m.intentos < 4 and not C.sinInteract then
       if ahora - ultimoInteract > 1.5 then m.intentos = m.intentos + 1; ultimoInteract = ahora end
-      C.estado = "Despojando"
+      C.estado = "Despojando " .. (m.nombre or "")
       return "interactuar"
     end
-    C.muertos[g] = nil
+    C.muertos[g] = nil -- sin botin o no se puede llegar
   end
   -- 2) Objetivo valido: aprobarlo (la rotacion de leveo ya puede pelear) y acercarse si hace falta
   if valido("target") then
@@ -495,6 +521,22 @@ function C.decidir()
     return "tab"
   end
   C.tabs = 0
+  -- 3b) Cadaveres propios sin despojar (p. ej. otro enemigo se metio en la pelea): se vuelve a
+  --     seleccionar cada uno (primero el objetivo anterior, luego por nombre) y el paso 1 lo despoja
+  if not C.sinInteract then
+    local pg, pm = pendiente(ahora)
+    if pg and ahora - (C.ultimaVuelta or 0) > 1 and not InCombatLockdown() then
+      local p = dejarDePatrullar()
+      if p then return p end
+      C.ultimaVuelta = ahora
+      pm.busquedas = pm.busquedas + 1
+      C.estado = "Volviendo a despojar " .. (pm.nombre or "")
+      A.ponerMacro("buscar", pm.busquedas == 1 and "/targetlasttarget"
+        or ("/cleartarget\n/target " .. (pm.nombre or "")))
+      return "buscar"
+    end
+    if pg then return end -- esperando a que el paso 1 actue
+  end
   -- 4) Descansar antes de buscar otro
   if descansar() then
     local p = dejarDePatrullar()

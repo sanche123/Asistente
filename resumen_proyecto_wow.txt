@@ -1,5 +1,5 @@
 PROYECTO "ASISTENTE" - WoW 3.3.5a de Last Havens (https://lasthavens.com)
-Los administradores dieron permiso para automatizar. Actualizado: 01-ene-2027 (version 1.0.11).
+Los administradores dieron permiso para automatizar. Actualizado: 01-ene-2027 (version 1.0.13).
 Repositorio publico: https://github.com/sanche123/Asistente
 Descarga directa (siempre la ultima): https://github.com/sanche123/Asistente/releases/latest/download/Asistente.exe
 
@@ -62,6 +62,8 @@ VERSIONES
       caza con movimiento natural (giro a los dos lados, destinos al azar, estima en cuevas),
       comer/beber, cargar de la mision, evitar elites, parar al morir o sin enemigos 3 min,
       raciales de la Alianza, lector mas ligero y atento a Shift/Ctrl/Alt pulsados a mano.
+1.0.12 (01-ene) igual que 1.0.11 (el tag v1.0.11 quedo en el commit de la 1.0.10).
+1.0.13 (01-ene) caza: despoja TODOS los cadaveres propios, tambien los que quedaron atras.
 
 ==================================================================================================
 ARCHIVOS DEL ADDON
@@ -231,12 +233,18 @@ si el cliente no tiene autoInteract, avisa y sigue sin "ir al objetivo"). Ventan
 interactuar (INTERACTTARGET), parar (MOVEBACKWARD), correr (TOGGLEAUTORUN), girar (TURNLEFT) y
 girarD (TURNRIGHT), las dos mantenidas (R = 6). Si no caben, se recorta la rotacion.
 Orden de decision:
-  1. Despojar cadaver propio (3 intentos, 30 s), SOLO sin peligro; si hay peligro, primero los atacantes.
+  1. Despojar el cadaver propio seleccionado (4 intentos), SOLO sin peligro; si hay peligro,
+     primero los atacantes. Con la ventana de botin abierta coge TODO (LootSlot de cada hueco,
+     aunque no haya despojar automatico); al cerrarse (LOOT_CLOSED) ese cadaver queda hecho.
   2. Objetivo valido (de la lista, vivo, no de otro jugador, y no elite/jefe de 2+ niveles mas
      salvo que te ataque: avisa una vez y lo deja; o cualquiera que te pegue a ti o a la mascota):
      deja de patrullar, se aprueba y se acerca si no esta a tiro. Guerrero con la Carga lista:
      carga. "Debe estar delante de ti": gira con interactuar. Interactuar sin mover 3 veces: avisa.
   3. Peligro: corta la carrera y busca al atacante (tab); cada 4 tabs, 1/4 de vuelta a un lado al azar.
+  3b. Cadaveres propios sin despojar (lista C.muertos: todo lo que tu o la mascota danasteis y
+     murio; 2 min como mucho): se vuelve a seleccionar el mas reciente (1.er intento
+     /targetlasttarget, luego /target nombre; 5 intentos) y el paso 1 lo despoja. Con la mision
+     ya completa, no para hasta despojar los pendientes.
   4. Descansar: empieza con vida <55% o mana <35% y sigue hasta el 90% de los dos. Come y bebe lo
      mejor de las bolsas para tu nivel (objetos cuyo hechizo se llama como Comida 433 / Bebida 430).
      Con vida y mana al 97% se levanta aunque dure la comida.
