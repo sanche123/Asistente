@@ -91,6 +91,14 @@ function C.empezar()
   for k in pairs(contados) do contados[k] = nil end
   C.ultimaPelea, C.descansando, C.saltados, C.bolsasAvisado = GetTime(), false, {}, false
   C.iniciarPatrulla()
+  -- Questie: cuantos puntos de aparicion de tus enemigos hay cerca (la patrulla ira a ellos)
+  local Q = C.Q
+  local qx, qy = Q.posicion()
+  if qx then
+    local n = #Q.puntosCerca(qx, qy, math.max(250, (C.radio or 25) * 4), GetTime())
+    A.msg(n > 0 and ("Questie: " .. n .. " puntos de aparicion cerca; la patrulla ira de uno en uno.")
+      or "Questie: no tiene puntos de estos enemigos cerca de aqui; patrullo alrededor.")
+  end
   -- "Clic para moverse" (interactuar = correr hasta el objetivo) y despojar automatico
   if not ponerCVar("autoInteract", "1") then
     A.msg("|cffff8000este cliente no tiene 'Clic para moverse': no podre correr hasta los enemigos"
@@ -309,6 +317,129 @@ local function macroComer()
   ultimaComida = GetTime()
   return table.concat(t, "\n")
 end
+-- Questie (opcional) --------------------------------------------------------------------
+-- Si tienes Questie (Questie-335), sus datos dicen donde aparecen los enemigos de cada
+-- objetivo de mision (tambien los que sueltan un objeto: "Ojo de makrura" -> los makrura). La
+-- patrulla va entonces de punto en punto (el mas cercano sin visitar en 2 min) en vez de pasear
+-- al azar. Posiciones en METROS del mundo con su HereBeDragons (QuestieCompat.HBD).
+-- Nada de esto es obligatorio: sin Questie, o si algo falla, se patrulla como siempre.
+local Q = { puntos = {}, visitados = {}, hora = 0 }
+local function modulo(n)
+  local L = rawget(_G, "QuestieLoader")
+  if type(L) ~= "table" or type(L.ImportModule) ~= "function" then return nil end
+  local ok, m = pcall(L.ImportModule, L, n)
+  return ok and type(m) == "table" and m or nil
+end
+local function hbd()
+  local qc = rawget(_G, "QuestieCompat")
+  local h = type(qc) == "table" and rawget(qc, "HBD")
+  return type(h) == "table" and type(h.GetPlayerWorldPosition) == "function" and h or nil
+end
+function Q.disponible() return hbd() ~= nil and modulo("QuestiePlayer") ~= nil end
+-- Posicion del jugador en metros del mundo (x crece al oeste, y al norte) e instancia
+function Q.posicion()
+  local h = hbd()
+  if not h then return nil end
+  local ok, x, y, inst = pcall(h.GetPlayerWorldPosition, h)
+  if ok and x then return x, y, inst end
+end
+-- Objetivos de Questie de tus misiones: f(titulo, indice, objetivo)
+local function objetivosQuestie(f)
+  local qp = modulo("QuestiePlayer")
+  if not (qp and qp.currentQuestlog) then return end
+  for _, q in pairs(qp.currentQuestlog) do
+    if type(q) == "table" and q.Objectives then
+      for i, o in pairs(q.Objectives) do
+        if type(o) == "table" and o.spawnList then f(q.LocalizedName or q.name, i, o) end
+      end
+    end
+  end
+end
+-- Nombres de los enemigos de un objetivo (para "De la mision" con objetos): si todos empiezan
+-- igual ("Makrura arrastrarrocas", "Makrura escupefango") se usa lo comun ("Makrura")
+function Q.enemigosDe(titulo, indice)
+  local nombres = {}
+  pcall(objetivosQuestie, function(t, i, o)
+    if t == titulo and i == indice then
+      for _, sp in pairs(o.spawnList) do if sp.Name then nombres[#nombres + 1] = sp.Name end end
+    end
+  end)
+  if #nombres == 0 then return nil end
+  local comun = nombres[1]
+  for k = 2, #nombres do
+    local a, b, n = comun, nombres[k], 0
+    while n < #a and n < #b and a:sub(n + 1, n + 1):lower() == b:sub(n + 1, n + 1):lower() do n = n + 1 end
+    comun = a:sub(1, n)
+  end
+  comun = comun:gsub("%s+%S*$", ""):gsub("^%s+", "") -- solo palabras enteras
+  if #comun < 3 then comun = nombres[1] end
+  return comun
+end
+-- Puntos de aparicion (metros del mundo, misma instancia) de los enemigos de tus filas
+local function recalcularPuntos()
+  local h = hbd()
+  local zdb = modulo("ZoneDB")
+  local px, py, inst = Q.posicion()
+  local t = {}
+  if not (h and zdb and px) then return t end
+  objetivosQuestie(function(titulo, i, o)
+    if o.Completed then return end
+    for _, f in ipairs(C.filas) do
+      local m = f.mision
+      local porMision = m and m.titulo == titulo and m.obj == i
+      for _, sp in pairs(o.spawnList) do
+        local porNombre = f.nombre ~= "" and sp.Name and minus(sp.Name):find(minus(f.nombre), 1, true)
+        if (porMision or porNombre) and not filaLista(f) and type(sp.Spawns) == "table" then
+          for area, lista in pairs(sp.Spawns) do
+            local ui = zdb.GetUiMapIdByAreaId and zdb:GetUiMapIdByAreaId(area)
+            if ui and type(lista) == "table" then
+              for _, c in ipairs(lista) do
+                if c[1] and c[1] >= 0 then
+                  local wx, wy, wi = h:GetWorldCoordinatesFromZone(c[1] / 100, c[2] / 100, ui)
+                  if wx and wi == inst then t[#t + 1] = { wx, wy } end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end)
+  return t
+end
+-- Puntos a menos de "limite" metros de donde empezaste (se recalcula cada 10 s)
+function Q.puntosCerca(cx, cy, limite, ahora)
+  if ahora - Q.hora > 10 then
+    Q.hora = ahora
+    local ok, t = pcall(recalcularPuntos)
+    Q.puntos = ok and t or {}
+    if not ok and A.ver then A.msg("caza: Questie no respondio (" .. tostring(t) .. ")") end
+  end
+  local r = {}
+  for _, p in ipairs(Q.puntos) do
+    if (p[1] - cx) ^ 2 + (p[2] - cy) ^ 2 < limite * limite then r[#r + 1] = p end
+  end
+  return r
+end
+-- El mas cercano a ti que no hayas pisado en 2 minutos (si ya pisaste todos, el mas antiguo)
+function Q.siguiente(x, y, cerca, ahora)
+  local mejor, dMejor, viejo, tViejo
+  for _, p in ipairs(cerca) do
+    local clave = math.floor(p[1]) .. ":" .. math.floor(p[2])
+    local t = Q.visitados[clave] or 0
+    local d = (p[1] - x) ^ 2 + (p[2] - y) ^ 2
+    if ahora - t > 120 and d > 25 then
+      if not dMejor or d < dMejor then mejor, dMejor = p, d end
+    elseif not tViejo or t < tViejo then
+      viejo, tViejo = p, t
+    end
+  end
+  return mejor or viejo
+end
+function Q.visitar(p, ahora) Q.visitados[math.floor(p[1]) .. ":" .. math.floor(p[2])] = ahora end
+function Q.reiniciar() Q.visitados, Q.hora, Q.puntos = {}, 0, {} end
+C.Q = Q
+
 -- Patrulla: pasea alrededor del punto donde empezaste ----------------------------------
 -- Con posicion del mapa y orientacion elige destinos al azar dentro del radio (cada uno algo
 -- mas adelante en el sentido de la marcha, a distinta distancia del centro) y va hacia ellos
@@ -317,6 +448,8 @@ end
 -- al azar. Si se queda atascado (corre y no avanza) se desvia y, a la tercera, vuelve al centro.
 local P = { activa = false, escala = 1 / 3000, muestra = nil, girarHasta = 0, atascos = 0 }
 local ASPECTO = 1.5 -- el mapa de una zona es 1.5 veces mas ancho que alto
+-- Unidades por metro del modo en uso (mapa: medida; estima y Questie: ya en metros)
+local function escala() return (P.modo == "estima" or P.modo == "questie") and 1 or P.escala end
 local function posicion()
   local x, y = GetPlayerMapPosition("player")
   if not x or (x == 0 and y == 0) or not GetPlayerFacing then return nil end
@@ -344,13 +477,15 @@ local function iniciarPatrulla()
   local x, y = posicion()
   P.modo = x and "mapa" or "estima"
   P.est = nil
+  Q.reiniciar()
+  local qx, qy = Q.posicion()
+  if qx then P.modo, x, y = "questie", qx, qy end
   if not x then x, y = estima(GetTime(), 0) end
   P.centro = x and { x, y } or nil
   P.destino, P.muestra, P.atascos, P.esquivar = nil, nil, 0, nil
   P.ang = azar(0, 2 * math.pi)
   P.sentido = math.random() < 0.5 and 1 or -1 -- vueltas a la izquierda o a la derecha
 end
-local function escala() return P.modo == "estima" and 1 or P.escala end
 local function nuevoDestino(alCentro)
   local R = (C.radio or 25) * escala()
   if alCentro or not P.centro then
@@ -371,9 +506,9 @@ local function medir(x, y, ahora, vel, recto)
   if dt < 1.2 then return end
   local d = math.sqrt((x - P.muestra[1]) ^ 2 + (y - P.muestra[2]) ^ 2)
   local metros = vel * dt
-  if d < metros * P.escala * 0.25 then
+  if d < metros * escala() * 0.25 then
     P.atascado = true
-  elseif metros > 4 then
+  elseif metros > 4 and P.modo == "mapa" then
     P.escala = P.escala * 0.6 + (d / metros) * 0.4
   end
   P.muestra = { x, y, ahora }
@@ -397,6 +532,8 @@ local function patrullar(ahora)
   P.activa = true
   local x, y = posicion()
   local modo = x and "mapa" or "estima"
+  local qx, qy = Q.posicion()
+  if qx then modo, x, y = "questie", qx, qy end
   if not x then x, y = estima(ahora, vel) end
   if x and modo ~= P.modo then
     -- Entra o sale de una cueva: se empieza de nuevo alrededor de donde esta
@@ -418,25 +555,36 @@ local function patrullar(ahora)
     -- Atasco: desvio hacia un lado (corriendo se desliza por la pared) y otro destino
     P.atascado = nil
     P.atascos = P.atascos + 1
+    if P.destino and P.destino.questie then Q.visitar(P.destino.questie, ahora) end
     nuevoDestino(P.atascos >= 3)
     if P.atascos >= 3 then P.atascos = 0 end
     return girar(ahora, azar(0.35, 0.7), math.random() < 0.5)
   end
-  if not P.destino then nuevoDestino() end
+  -- Con Questie: de punto de aparicion en punto de aparicion (a menos de 250 m del inicio)
+  local cerca = P.modo == "questie" and Q.puntosCerca(P.centro[1], P.centro[2], math.max(250, (C.radio or 25) * 4), ahora) or {}
+  if #cerca > 0 and not (P.destino and P.destino.questie) then P.destino = nil end
+  if not P.destino then
+    local p = #cerca > 0 and Q.siguiente(x, y, cerca, ahora)
+    if p then P.destino = { p[1], p[2], questie = p } else nuevoDestino() end
+    C.estado = p and ("Patrullando: punto de Questie (" .. #cerca .. " cerca)") or C.estado
+  end
   local dx, dy = P.destino[1] - x, P.destino[2] - y
-  if math.sqrt(dx * dx + dy * dy) < 5 * escala() then
+  if math.sqrt(dx * dx + dy * dy) < (P.destino.questie and 10 or 5) * escala() then
+    if P.destino.questie then Q.visitar(P.destino.questie, ahora) end
     P.atascos = 0
-    nuevoDestino()
+    P.destino = nil
     return
   end
-  -- Orientacion del juego: 0 = norte y crece hacia la izquierda; en el mapa la y crece hacia el sur
-  local err = angulo(math.atan2(-dx, -dy) - GetPlayerFacing())
+  -- Orientacion del juego: 0 = norte y crece hacia la izquierda; en el mapa la y crece hacia el
+  -- sur. En metros de Questie la x crece al oeste y la y al norte.
+  local rumbo = P.modo == "questie" and math.atan2(dx, dy) or math.atan2(-dx, -dy)
+  local err = angulo(rumbo - GetPlayerFacing())
   if vel == 0 then
     -- Parado: primero mirar hacia el destino (giro corto) y luego correr
     if math.abs(err) > 0.5 then return girar(ahora, math.abs(err) / math.pi, err < 0) end
     return correr(ahora)
   end
-  if P.modo == "mapa" then medir(x, y, ahora, vel, math.abs(err) < 0.3) end
+  if P.modo == "mapa" or P.modo == "questie" then medir(x, y, ahora, vel, math.abs(err) < 0.3) end
   -- Corriendo: giro medido (180 grados/s) hacia el destino, sin pararse; desvios pequenos se
   -- dejan (se corrigen solos al acercarse). Asi hace curvas y tramos rectos, sin zigzag.
   if math.abs(err) > 0.3 then return girar(ahora, math.abs(err) / math.pi * 0.9, err < 0) end
@@ -757,7 +905,8 @@ boton(150, -160, 120, "De la mision", function()
         c[1]:SetText(desc)
       else
         c[3]:SetText(desc)
-        faltaEnemigo = true
+        local enemigo = Q.enemigosDe(titulo, o)
+        if enemigo then c[1]:SetText(enemigo) else faltaEnemigo = true end
       end
       c[2]:SetText(total)
       c.mision = { titulo = titulo, obj = o }
