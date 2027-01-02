@@ -1,5 +1,5 @@
 PROYECTO "ASISTENTE" - WoW 3.3.5a de Last Havens (https://lasthavens.com)
-Los administradores dieron permiso para automatizar. Actualizado: 01-ene-2027 (version 1.0.16).
+Los administradores dieron permiso para automatizar. Actualizado: 02-ene-2027 (version 1.0.17).
 Repositorio publico: https://github.com/sanche123/Asistente
 Descarga directa (siempre la ultima): https://github.com/sanche123/Asistente/releases/latest/download/Asistente.exe
 
@@ -29,7 +29,9 @@ lanzador.py se compila como Asistente.exe (PyInstaller --onefile --noupx, lleva 
 addon dentro). Al abrirlo:
   1. Busca en Releases del repo (releases/latest, sin token) una version mas nueva; si la hay, la
      descarga, renombra el .exe en uso a .old, pone el nuevo y se reinicia.
-  2. Instala o actualiza el addon si falta o es mas viejo (## Version del .toc). La ruta se busca
+  2. Instala, actualiza o REPARA el addon: compara cada archivo con la copia del .exe y copia
+     encima los que falten o sean distintos (5 intentos); si alguno no se puede (juego abierto
+     con el archivo en uso), avisa de cerrar el juego. No borra la carpeta. La ruta se busca
      en %APPDATA%\Lasthavens\AddOns; si no existe la pide. Acepta pegar AddOns, AddOns\Asistente
      o la carpeta del juego (y corrige una ruta mal guardada). Ajustes en %APPDATA%\AsistenteLH.
   3. Arranca el lector de teclas (consola: "Esperando al addon", "Addon encontrado", teclas).
@@ -78,6 +80,10 @@ VERSIONES
       compara por programa (PID). 3) AOE del sacerdote: Nova sagrada llamaba a sinSombra antes de
       declararla. Avisos con la tecla real de interactuar. Analizador de globales sin declarar
       (luaparser) + prueba integral (empezar caza -> nucleo -> tecla INTERACTTARGET) en verde.
+1.0.17 (02-ene) lanzador: el addon se instala archivo por archivo y se comprueba SIEMPRE al
+      abrir (si falta o cambia algo, se copia encima con reintentos). Antes borraba la carpeta y
+      ponia la nueva ignorando errores: con el juego abierto quedo sin Nucleo.lua ("Interfaz.lua:110
+      attempt to call field 'clase'") y el lector no encontraba la marca.
 
 ==================================================================================================
 ARCHIVOS DEL ADDON

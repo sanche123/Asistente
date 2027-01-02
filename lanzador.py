@@ -116,7 +116,21 @@ def carpeta_addons():
         print("Esa carpeta no existe.")
 
 
+def _igual(a, b):
+    """Mismo contenido (los archivos del addon son pequenos: se comparan enteros)."""
+    try:
+        with open(a, "rb") as fa, open(b, "rb") as fb:
+            return fa.read() == fb.read()
+    except OSError:
+        return False
+
+
 def instalar_addon():
+    """Deja AddOns\\Asistente identica a la copia que lleva el .exe, archivo por archivo.
+    Antes se borraba la carpeta entera y se ponia la nueva: con el juego abierto el borrado
+    podia quedarse a medias (archivos en uso) y la carpeta quedaba sin algunos archivos
+    (p. ej. sin Nucleo.lua: el addon no cargaba). Ahora se comprueba siempre al abrir: si falta o
+    cambia algun archivo se copia encima (con reintentos), sin borrar la carpeta."""
     origen = os.path.join(base(), "Asistente")
     if not os.path.isdir(origen):
         return
@@ -126,19 +140,29 @@ def instalar_addon():
         return
     destino = os.path.join(addons, "Asistente")
     instalada = version_toc(destino)
-    if os.path.isdir(destino) and como_tupla(instalada) >= como_tupla(VERSION):
+    shutil.rmtree(destino + ".nuevo", ignore_errors=True)  # resto de versiones anteriores
+    os.makedirs(destino, exist_ok=True)
+    nuevos, malos = [], []
+    for nombre in sorted(os.listdir(origen)):
+        a, b = os.path.join(origen, nombre), os.path.join(destino, nombre)
+        if not os.path.isfile(a) or _igual(a, b):
+            continue
+        for intento in range(5):
+            try:
+                shutil.copyfile(a, b)
+                break
+            except OSError:
+                time.sleep(0.5)
+        (nuevos if _igual(a, b) else malos).append(nombre)
+    if malos:
+        print("NO se pudieron copiar: " + ", ".join(malos) + ". Cierra el juego y vuelve a abrir el Asistente.")
+    elif not nuevos:
         print(f"Addon al dia (version {instalada}) en {destino}")
-        return
-    # Se reemplaza la carpeta entera (los ajustes del addon estan en WTF, no aqui)
-    temporal = destino + ".nuevo"
-    shutil.rmtree(temporal, ignore_errors=True)
-    shutil.copytree(origen, temporal)
-    shutil.rmtree(destino, ignore_errors=True)
-    os.replace(temporal, destino)
-    if instalada == "0":
+    elif instalada == "0":
         print(f"Addon instalado (version {VERSION}) en {destino}")
     else:
-        print(f"Addon actualizado: {instalada} -> {VERSION} en {destino}. Si el juego esta abierto, escribe /reload")
+        cambio = f"{instalada} -> {VERSION}" if como_tupla(instalada) != como_tupla(VERSION) else "reparado"
+        print(f"Addon actualizado ({cambio}: {len(nuevos)} archivos) en {destino}. Si el juego esta abierto, escribe /reload")
 
 
 # ------------------------------------------------------------------ actualizacion
