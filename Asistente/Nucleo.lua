@@ -85,8 +85,11 @@ function A.configurar()
     -- Caza de mision: sus 7 teclas (sin asistir al foco: se caza solo)
     for _, d in ipairs({
       { clave = "buscar", h = "Caza: buscar por nombre", macro = "/cleartarget" },
-      { clave = "tab", h = "Caza: enemigo de la mascota o siguiente",
-        macro = "/targetenemy\n/target [target=pettarget,harm,nodead]" },
+      -- Fuera de combate: Tab (el enemigo mas cercano delante de ti). En combate: primero el
+      -- enemigo de la mascota (el que la ataca) y, si no tiene, Tab. Antes tomaba SIEMPRE el de
+      -- la mascota: con otro enemigo delante, seleccionaba el de la mascota.
+      { clave = "tab", h = "Caza: enemigo mas cercano (en combate, el de la mascota)",
+        macro = "/target [combat,target=pettarget,harm,nodead]\n/targetenemy [nocombat][noharm][dead][target=pettarget,noexists][target=pettarget,dead]" },
       { clave = "interactuar", h = "Caza: ir al objetivo / despojar", comando = "INTERACTTARGET" },
       { clave = "parar", h = "Caza: parar de correr", comando = "MOVEBACKWARD" },
       { clave = "correr", h = "Caza: correr automatico", comando = "TOGGLEAUTORUN" },

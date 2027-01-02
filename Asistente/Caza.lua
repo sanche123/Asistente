@@ -270,6 +270,13 @@ local function valido(u)
 end
 -- A tiro de tu ataque (para los de distancia; cuerpo a cuerpo: lo hace interactuar)
 local function aTiro() return A.enRangoAsistir("target") end
+-- Distancia aproximada del objetivo, por bandas: 1 a melee, 2 a menos de 28 m, 3 a tiro, 4 lejos
+local function banda()
+  if A.aMele() then return 1 end
+  if CheckInteractDistance("target", 4) then return 2 end
+  if aTiro() then return 3 end
+  return 4
+end
 local function vidaP() return UnitHealth("player") / math.max(UnitHealthMax("player"), 1) end
 local function manaP()
   if UnitPowerType("player") ~= 0 or UnitPowerMax("player", 0) <= 0 then return 1 end
@@ -639,6 +646,19 @@ function C.decidir()
         .. " 'Clic para moverse'. Con /asis ver veras que intenta.|r")
     end
   end
+  -- 1b) Sondeo (ver paso 2): si Tab encontro uno valido MAS CERCA, se queda; si no, se vuelve al
+  --     que habia (/targetlasttarget)
+  if C.sondeo then
+    local antes = C.sondeo
+    C.sondeo = nil
+    local mejor = valido("target") and UnitGUID("target") ~= antes.g and banda() < antes.banda
+    if not mejor and UnitGUID("target") ~= antes.g and not InCombatLockdown() then
+      A.ponerMacro("buscar", "/targetlasttarget")
+      return "buscar"
+    end
+    if mejor and A.ver then A.msg("caza: hay uno mas cerca, cambio a " .. (UnitName("target") or "?")) end
+    g = UnitGUID("target")
+  end
   -- 2) Objetivo valido: aprobarlo (la rotacion de leveo ya puede pelear) y acercarse si hace falta
   if valido("target") then
     A.aprobar(g)
@@ -675,6 +695,14 @@ function C.decidir()
             .. " 'Clic para moverse'. Sigo sin acercarme.|r")
         end
       end
+      -- Corriendo hacia uno lejano que aun no pelea: cada 2.5 s se mira con Tab si hay otro de
+      -- la lista mas cerca delante (paso 1b decide si se queda con el nuevo o vuelve al de antes)
+      if not C.sinInteract and vel > 0 and banda() >= 3 and not UnitAffectingCombat("player")
+        and not meAtaca("target") and ahora - (C.ultimoSondeo or 0) > 2.5 then
+        C.ultimoSondeo = ahora
+        C.sondeo = { g = g, banda = banda() }
+        return "tab"
+      end
       if not C.sinInteract then return "interactuar" end
     end
     -- Los de distancia: ya a tiro (y aun lejos del cuerpo a cuerpo), se corta la carrera para poder lanzar
@@ -685,7 +713,7 @@ function C.decidir()
     return -- la rotacion se encarga
   end
   -- 3) Algo te pega (o a la mascota) y no lo tienes seleccionado: buscarlo antes de despojar.
-  --    El boton "tab" toma primero el objetivo de la mascota y si no, Tab. Si 4 Tab no lo encuentran
+  --    El boton "tab" toma (en combate) primero el objetivo de la mascota y si no, Tab. Si 4 Tab no lo encuentran
   --    (esta a tu espalda), un cuarto de vuelta y otra vez.
   if peligro() then
     C.ultimaPelea = ahora
@@ -748,7 +776,9 @@ function C.decidir()
   ultimaBusqueda = ahora
   C.intentos = (C.intentos or 0) + 1
   if not P.activa then C.estado = "Buscando enemigos" end
-  if C.intentos % 2 == 1 and not InCombatLockdown() then
+  -- Primero Tab (el enemigo mas cercano que tienes delante); luego /target nombre, que puede
+  -- elegir uno lejano o a tu espalda
+  if C.intentos % 2 == 0 and not InCombatLockdown() then
     -- siguiente fila pendiente para /target (acepta el nombre parcial)
     for _ = 1, 3 do
       rr = rr % 3 + 1

@@ -1,5 +1,5 @@
 PROYECTO "ASISTENTE" - WoW 3.3.5a de Last Havens (https://lasthavens.com)
-Los administradores dieron permiso para automatizar. Actualizado: 02-ene-2027 (version 1.0.18).
+Los administradores dieron permiso para automatizar. Actualizado: 02-ene-2027 (version 1.0.19).
 Repositorio publico: https://github.com/sanche123/Asistente
 Descarga directa (siempre la ultima): https://github.com/sanche123/Asistente/releases/latest/download/Asistente.exe
 
@@ -86,6 +86,8 @@ VERSIONES
       attempt to call field 'clase'") y el lector no encontraba la marca.
 1.0.18 (02-ene) caza guiada por Questie (opcional): patrulla de punto de aparicion en punto;
       "De la mision" pone el enemigo de los objetivos de objeto con los datos de Questie.
+1.0.19 (02-ene) eleccion de objetivo: Tab sin el objetivo de la mascota fuera de combate, Tab
+      antes que /target nombre, y cambio a un enemigo valido mas cercano mientras corre a uno lejano.
 
 ==================================================================================================
 ARCHIVOS DEL ADDON
@@ -253,7 +255,9 @@ muertes en grupo); la mision se busca por titulo. "Empezar la caza" activa la ro
 en pausa, activa "clic para moverse" (autoInteract) y despojar automatico (los restaura al parar;
 si el cliente no tiene autoInteract, avisa y sigue sin "ir al objetivo"). Ventana fija mientras caza.
 7 teclas extra (sin asistir al foco): buscar (/cleartarget + /target nombre, rota filas; tambien
-/use comida y bebida), tab (/targetenemy y luego /target [target=pettarget,harm,nodead]),
+/use comida y bebida y /targetlasttarget), tab ("/target [combat,target=pettarget,harm,nodead]" y
+"/targetenemy [nocombat][noharm][dead][target=pettarget,noexists][target=pettarget,dead]": fuera
+de combate solo Tab = el mas cercano delante; en combate, el enemigo de la mascota y si no, Tab),
 interactuar (INTERACTTARGET), parar (MOVEBACKWARD), correr (TOGGLEAUTORUN), girar (TURNLEFT) y
 girarD (TURNRIGHT), las dos mantenidas (R = 6). Si no caben, se recorta la rotacion.
 Orden de decision:
@@ -278,7 +282,11 @@ Orden de decision:
   4. Descansar: empieza con vida <55% o mana <35% y sigue hasta el 90% de los dos. Come y bebe lo
      mejor de las bolsas para tu nivel (objetos cuyo hechizo se llama como Comida 433 / Bebida 430).
      Con vida y mana al 97% se levanta aunque dure la comida.
-  5. Buscar; tras 6 busquedas sin suerte, patrulla mientras sigue buscando.
+  5. Buscar (cada 0.6 s, primero Tab y luego /target nombre de la siguiente fila pendiente); tras 6
+     busquedas sin suerte, patrulla mientras sigue buscando.
+  SONDEO: corriendo (interactuar) hacia un objetivo lejano (banda >= 3) que aun no pelea, cada
+  2.5 s se pulsa Tab; paso 1b: si el nuevo es valido y de banda menor (1 melee, 2 <28 m, 3 a tiro,
+  4 lejos) se queda; si no, /targetlasttarget vuelve al de antes.
   6. 3 minutos sin pelear ni descansar: para y avisa. Al morir: para. Bolsas llenas: avisa una vez.
 QUESTIE (opcional; probado contra el codigo de Questie-335, github.com/corang/questie): si existen
 QuestieCompat.HBD (HereBeDragons de 3.3.5) y QuestieLoader -> QuestiePlayer.currentQuestlog, la
